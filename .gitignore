@@ -1,0 +1,20 @@
+# แจกเฉพาะแพลตฟอร์มที่ใช้งานจริง (site/ + supabase/) — ไม่รวมเอกสารส่วนตัว/
+# คลังไอเดียที่ root ของโปรเจกต์ (GAME-IDEAS.md, ar_learning_plan.md ฯลฯ)
+/*
+!/site/
+!/supabase/
+!/README.md
+!/LICENSE
+!/.gitignore
+
+# ค่าเชื่อมต่อ Supabase จริง — ห้ามขึ้น GitHub (ดู site/supabase-config.example.js)
+site/supabase-config.js
+
+# QR PromptPay ส่วนตัว — ห้ามขึ้น GitHub (แต่ละคนใส่ของตัวเองตามคำแนะนำใน site/config.js)
+site/promptpay.JPG
+
+# ไฟล์สำรอง/สแนปช็อตระหว่างพัฒนา ไม่ใช่ไฟล์เกมจริง
+site/phonics-sound-zone-ar.before-audio-recovery-20260726-2031.html
+
+# macOS
+.DS_Store

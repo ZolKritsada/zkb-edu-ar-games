@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZKB EduGames Admin — Supporters</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+  .action-btn { border: none; background: none; color: #8B8798; padding: 0.3rem 0.5rem; border-radius: 0.4rem; }
+  .action-btn:hover { background: #F1F0F5; color: var(--brand-dark); }
+  .action-btn.danger:hover { background: #FDEDEF; color: #E14B5A; }
+  .status-select { font-size: 0.75rem; padding: 0.3rem 1.6rem 0.3rem 0.6rem; border-radius: 999px; font-weight: 700; font-family: 'Sarabun', sans-serif; border: none; }
+  .bg-pending { background:#FEF6E7; color:#D97706; }
+  .bg-verified { background:#EAFBF1; color:#16A34A; }
+  .bg-rejected { background:#FDEDEF; color:#E14B5A; }
+  .filter-pill { cursor:pointer; }
+  td.wrap-cell { max-width: 200px; white-space: normal; font-size: 0.82rem; }
+  .public-tag { font-size:0.68rem; padding:0.15rem 0.5rem; border-radius:999px; background:#EEF0FF; color:#4338CA; font-family:'Sarabun',sans-serif; }
+</style>
+</head>
+<body>
+<div id="loadingScreen">
+  <span class="spinner-border spinner-border-sm text-primary"></span> กำลังตรวจสอบสิทธิ์...
+</div>
+
+<div id="app" class="d-none">
+  <div class="d-flex">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="flex-fill p-4 p-lg-5">
+      <div class="d-flex align-items-start justify-content-between mb-4">
+        <div>
+          <h1 class="fw-800 mb-0" style="font-size:1.5rem; letter-spacing:-0.02em;">Supporters</h1>
+          <p class="text-sarabun text-muted mb-0" style="font-size:0.85rem;">รายการผู้สนับสนุนและการยืนยันสลิป</p>
+        </div>
+      </div>
+
+      <div id="alertBox" class="alert alert-danger d-none text-sarabun py-2 px-3" style="font-size:0.85rem;"></div>
+
+      <div class="mb-3 d-flex gap-2 flex-wrap" id="filterBar"></div>
+
+      <div class="section-card p-4">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>วันที่</th><th>ชื่อ</th><th>ยอดเงิน</th><th>สลิป</th><th>ข้อความ</th><th>แสดงชื่อสาธารณะ</th><th>สถานะ</th><th class="text-end">จัดการ</th></tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+          <p class="text-sarabun text-muted text-center py-4 d-none" id="emptyMsg" style="font-size:0.85rem;">ยังไม่มีผู้สนับสนุน</p>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../supabase-config.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin-ui.js"></script>
+<script>
+  const STATUS_LABEL = { pending: 'รอตรวจสอบ', verified: 'ยืนยันแล้ว', rejected: 'ปฏิเสธ' };
+  let allRows = [];
+  let currentFilter = 'all';
+
+  function showError(msg) { const el = document.getElementById('alertBox'); el.textContent = msg; el.classList.remove('d-none'); }
+
+  function renderFilterBar() {
+    const counts = { all: allRows.length };
+    Object.keys(STATUS_LABEL).forEach(s => { counts[s] = allRows.filter(r => r.verification_status === s).length; });
+    const bar = document.getElementById('filterBar');
+    const items = [['all', 'ทั้งหมด']].concat(Object.entries(STATUS_LABEL));
+    bar.innerHTML = items.map(([key, label]) => {
+      const active = key === currentFilter ? ' btn-brand' : ' btn-outline-secondary';
+      return '<button class="btn btn-sm filter-pill' + active + '" data-filter="' + key + '">' + label + ' (' + (counts[key] || 0) + ')</button>';
+    }).join('');
+    bar.querySelectorAll('button').forEach(b => {
+      b.addEventListener('click', () => { currentFilter = b.dataset.filter; renderFilterBar(); renderTable(); });
+    });
+  }
+
+  async function viewSlip(path) {
+    const { data, error } = await window.supabaseClient.storage.from('support-slips').createSignedUrl(path, 60);
+    if (error) { showError('เปิดสลิปไม่สำเร็จ: ' + error.message); return; }
+    window.open(data.signedUrl, '_blank');
+  }
+
+  function renderTable() {
+    const rows = currentFilter === 'all' ? allRows : allRows.filter(r => r.verification_status === currentFilter);
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    document.getElementById('emptyMsg').classList.toggle('d-none', rows.length > 0);
+
+    rows.forEach(r => {
+      const dateStr = new Date(r.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="text-sarabun" style="font-size:0.8rem;">' + dateStr + '</td>' +
+        '<td class="text-sarabun fw-600">' + (r.name || '–') + '</td>' +
+        '<td class="text-sarabun">' + (r.amount != null ? Number(r.amount).toLocaleString('th-TH') + ' บาท' : '–') + '</td>' +
+        '<td>' + (r.slip_url ? '<button class="btn btn-sm btn-outline-secondary view-slip-btn"><i class="bi bi-image"></i> ดูสลิป</button>' : '<span class="text-muted">–</span>') + '</td>' +
+        '<td class="wrap-cell text-sarabun text-muted">' + (r.suggestion || '–') + '</td>' +
+        '<td>' + (r.allow_public_name ? '<span class="public-tag">แสดงชื่อ</span>' : '<span class="text-muted" style="font-size:0.78rem;">ไม่แสดง</span>') + '</td>' +
+        '<td>' +
+          '<select class="status-select bg-' + r.verification_status + '" data-id="' + r.id + '">' +
+            Object.keys(STATUS_LABEL).map(s => '<option value="' + s + '"' + (s === r.verification_status ? ' selected' : '') + '>' + STATUS_LABEL[s] + '</option>').join('') +
+          '</select>' +
+        '</td>' +
+        '<td class="text-end"><button class="action-btn danger delete-btn"><i class="bi bi-trash"></i></button></td>';
+      tbody.appendChild(tr);
+      tr.querySelector('.status-select').addEventListener('change', (e) => updateStatus(r.id, e.target));
+      tr.querySelector('.delete-btn').addEventListener('click', () => deleteRow(r.id));
+      const slipBtn = tr.querySelector('.view-slip-btn');
+      if (slipBtn) slipBtn.addEventListener('click', () => viewSlip(r.slip_url));
+    });
+  }
+
+  async function updateStatus(id, selectEl) {
+    const newStatus = selectEl.value;
+    const { error } = await window.supabaseClient.from('supporters').update({ verification_status: newStatus }).eq('id', id);
+    if (error) { showError('เปลี่ยนสถานะไม่สำเร็จ: ' + error.message); return; }
+    selectEl.className = 'status-select bg-' + newStatus;
+    const row = allRows.find(r => r.id === id);
+    if (row) row.verification_status = newStatus;
+    renderFilterBar();
+  }
+
+  async function deleteRow(id) {
+    if (!confirm('ลบผู้สนับสนุนรายนี้ใช่ไหม?')) return;
+    const { error } = await window.supabaseClient.from('supporters').delete().eq('id', id);
+    if (error) { showError('ลบไม่สำเร็จ: ' + error.message); return; }
+    await loadItems();
+  }
+
+  async function loadItems() {
+    const { data, error } = await window.supabaseClient
+      .from('supporters')
+      .select('id, name, amount, slip_url, suggestion, allow_public_name, verification_status, created_at')
+      .order('created_at', { ascending: false });
+    if (error) { showError('โหลดข้อมูลไม่สำเร็จ: ' + error.message); return; }
+    allRows = data || [];
+    renderFilterBar();
+    renderTable();
+  }
+
+  (async () => {
+    const auth = await requireAdmin('login.html');
+    if (!auth) return;
+
+    renderSidebar('supporters', auth.user);
+    document.getElementById('loadingScreen').classList.add('d-none');
+    document.getElementById('app').classList.remove('d-none');
+
+    await loadItems();
+  })();
+</script>
+</body>
+</html>

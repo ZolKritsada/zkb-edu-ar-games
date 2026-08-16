@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZKB EduGames Admin — Settings</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+  .setting-row { display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid #ECEAF3; }
+  .setting-row:last-child { border-bottom:none; }
+  .setting-title { font-weight:700; font-size:0.92rem; }
+  .setting-desc { font-size:0.78rem; color:#8B8798; font-family:'Sarabun',sans-serif; max-width:480px; }
+  .form-switch .form-check-input { width:2.6rem; height:1.4rem; cursor:pointer; }
+  .form-switch .form-check-input:checked { background-color:#16A34A; border-color:#16A34A; }
+  .save-status { font-size:0.75rem; font-family:'Sarabun',sans-serif; color:#16A34A; opacity:0; transition:opacity .2s; }
+  .save-status.show { opacity:1; }
+  #recompressLog {
+    background:#0F0E1A; color:#D9D8E8; font-family:'SFMono-Regular',Consolas,monospace;
+    font-size:0.78rem; border-radius:0.6rem; padding:0.8rem 1rem; max-height:260px; overflow-y:auto;
+    margin-top:1rem; white-space:pre-wrap; display:none;
+  }
+</style>
+</head>
+<body>
+<div id="loadingScreen">
+  <span class="spinner-border spinner-border-sm text-primary"></span> กำลังตรวจสอบสิทธิ์...
+</div>
+
+<div id="app" class="d-none">
+  <div class="d-flex">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="flex-fill p-4 p-lg-5">
+      <h1 class="fw-800 mb-0" style="font-size:1.5rem; letter-spacing:-0.02em;">Settings</h1>
+      <p class="text-sarabun text-muted mb-4" style="font-size:0.85rem;">ตั้งค่ากลางของแพลตฟอร์ม — เปิด/ปิดฟีเจอร์ได้โดยไม่ต้องแก้โค้ด</p>
+
+      <div id="alertBox" class="alert alert-danger d-none text-sarabun py-2 px-3" style="font-size:0.85rem;"></div>
+
+      <div class="section-card p-4">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">แบบฟอร์ม "แจ้งความต้องการ"</div>
+            <div class="setting-desc">เปิด/ปิดปุ่มและฟอร์มให้ครูส่งความต้องการ/ขอเกมใหม่จากหน้าเว็บสาธารณะ — ปิดไว้ได้ถ้ายังไม่พร้อมรับฟีเจอร์ใหม่ๆ เข้ามา (เช่น ตอนนี้ยังไม่มีทุนรองรับ)</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="save-status" id="feedbackSaveStatus">บันทึกแล้ว</span>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="feedbackEnabledToggle">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card p-4 mt-3">
+        <div class="setting-title mb-1">แบนเนอร์หน้าแรก (Hero Banner)</div>
+        <div class="setting-desc mb-3">
+          อัปโหลดรูปแบนเนอร์เพื่อแทนที่ไอคอน+ชื่อ+คำอธิบายเดิมทั้งกรอบบนสุดของหน้าแรก
+          แนะนำอัตราส่วนกว้าง (เช่น 16:9 หรือกว้างกว่านั้น) — ถ้าไม่อัปโหลด จะใช้แบบไอคอน+ข้อความเดิม
+        </div>
+        <div class="d-flex align-items-start gap-3 flex-wrap">
+          <img id="heroBannerPreview" alt="" class="d-none" style="max-width:280px; width:100%; border-radius:0.6rem; border:1px solid #E7E5F0;">
+          <div class="flex-grow-1" style="min-width:220px;">
+            <input type="file" class="form-control mb-2" id="heroBannerFile" accept="image/png,image/jpeg,image/webp">
+            <button class="btn btn-outline-secondary btn-sm d-none" id="heroBannerRemoveBtn"><i class="bi bi-trash me-1"></i>ลบแบนเนอร์ (กลับไปใช้แบบเดิม)</button>
+            <div class="text-sarabun mt-1" id="heroBannerStatus" style="font-size:0.75rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card p-4 mt-3">
+        <div class="setting-row" style="border-bottom:none; padding-bottom:0;">
+          <div>
+            <div class="setting-title">บีบอัดรูป thumbnail/ไอคอนเดิมทั้งหมด</div>
+            <div class="setting-desc">
+              รูปที่อัปโหลดไปก่อนหน้านี้ (ตอนยังไม่มีระบบบีบอัดอัตโนมัติ) อาจมีขนาดหลาย MB —
+              กดปุ่มนี้เพื่อย่อขนาด+บีบอัดรูปเดิมทั้งหมดในระบบให้เล็กลง โดย URL เดิมยังใช้ได้เหมือนเดิม
+              ไม่ต้องแก้อะไรเพิ่ม (ทำครั้งเดียวพอ ใช้เวลาสักครู่ตามจำนวนรูป)
+            </div>
+          </div>
+          <button class="btn btn-brand px-3 py-2 flex-shrink-0" id="recompressBtn">
+            <i class="bi bi-arrow-down-circle me-1"></i>เริ่มบีบอัด
+          </button>
+        </div>
+        <div id="recompressLog"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../supabase-config.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin-ui.js"></script>
+<script>
+  function showError(msg) { const el = document.getElementById('alertBox'); el.textContent = msg; el.classList.remove('d-none'); }
+
+  // ดึง path ภายใน bucket ออกจาก public URL เต็ม เช่น
+  // ".../storage/v1/object/public/game-thumbnails/169..-abc.jpg" -> "169..-abc.jpg"
+  function extractStoragePath(publicUrl, bucket) {
+    const marker = '/object/public/' + bucket + '/';
+    const idx = publicUrl.indexOf(marker);
+    if (idx === -1) return null;
+    return decodeURIComponent(publicUrl.slice(idx + marker.length));
+  }
+
+  function recompressLog(msg) {
+    const el = document.getElementById('recompressLog');
+    el.style.display = 'block';
+    el.insertAdjacentHTML('beforeend', '<div>' + msg + '</div>');
+    el.scrollTop = el.scrollHeight;
+  }
+
+  // บีบอัด+อัปโหลดทับ path เดิม (upsert:true) — URL เดิมไม่เปลี่ยน จึงไม่ต้องอัปเดตตาราง
+  // games/subjects เลย ข้ามรูปที่เล็กอยู่แล้ว (ต่ำกว่า threshold) เพื่อไม่เสียเวลาบีบอัดซ้ำ
+  async function recompressOne(bucket, publicUrl, maxWidth, quality, sizeThresholdKB, label) {
+    const path = extractStoragePath(publicUrl, bucket);
+    if (!path) { recompressLog('⏭️ ข้าม ' + label + ' (URL ไม่ตรงรูปแบบที่คาดไว้)'); return; }
+    if (bucket === 'subject-icons' && path.toLowerCase().endsWith('.svg')) {
+      recompressLog('⏭️ ข้าม ' + label + ' (เป็นไฟล์ SVG ไม่ต้องบีบอัด)'); return;
+    }
+    try {
+      const resp = await fetch(publicUrl, { cache: 'no-store' });
+      if (!resp.ok) { recompressLog('✗ ' + label + ': โหลดรูปเดิมไม่สำเร็จ'); return; }
+      const blob = await resp.blob();
+      const originalKB = Math.round(blob.size / 1024);
+      if (originalKB <= sizeThresholdKB) {
+        recompressLog('✓ ' + label + ' (' + originalKB + ' KB) เล็กอยู่แล้ว ข้าม');
+        return;
+      }
+      const file = new File([blob], 'x.jpg', { type: blob.type || 'image/jpeg' });
+      const compressed = await compressImageFile(file, maxWidth, quality);
+      const { error } = await window.supabaseClient.storage
+        .from(bucket).upload(path, compressed, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
+      if (error) { recompressLog('✗ ' + label + ': ' + error.message); return; }
+      recompressLog('✅ ' + label + ': ' + originalKB + ' KB → ' + Math.round(compressed.size / 1024) + ' KB');
+    } catch (e) {
+      recompressLog('✗ ' + label + ': ' + e.message);
+    }
+  }
+
+  document.getElementById('recompressBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('recompressBtn');
+    btn.disabled = true;
+    document.getElementById('recompressLog').innerHTML = '';
+
+    const { data: games } = await window.supabaseClient.from('games').select('title, thumbnail_url').not('thumbnail_url', 'is', null);
+    recompressLog('พบรูป thumbnail เกม ' + (games || []).length + ' รูป');
+    for (const g of (games || [])) {
+      await recompressOne('game-thumbnails', g.thumbnail_url, 960, 0.82, 300, g.title);
+    }
+
+    const { data: subjects } = await window.supabaseClient.from('subjects').select('name, icon');
+    const imageSubjects = (subjects || []).filter(s => /^https?:\/\//.test(s.icon || ''));
+    recompressLog('พบไอคอนวิชาที่เป็นรูป ' + imageSubjects.length + ' รูป');
+    for (const s of imageSubjects) {
+      await recompressOne('subject-icons', s.icon, 480, 0.85, 150, s.name);
+    }
+
+    recompressLog('🎉 เสร็จสิ้น! (รูปเก่าที่ cache ไว้ในเบราว์เซอร์อาจต้องรีเฟรชแบบ hard refresh ถึงจะเห็นผล)');
+    btn.disabled = false;
+  });
+
+  async function loadSettings() {
+    const { data, error } = await window.supabaseClient
+      .from('platform_settings').select('key, value').eq('key', 'feedback_enabled').maybeSingle();
+    if (error) { showError('โหลดค่าตั้งไม่สำเร็จ: ' + error.message); return; }
+    document.getElementById('feedbackEnabledToggle').checked = !!(data && data.value === true);
+
+    const { data: bannerRow } = await window.supabaseClient
+      .from('platform_settings').select('value').eq('key', 'hero_banner_url').maybeSingle();
+    const bannerUrl = bannerRow && typeof bannerRow.value === 'string' ? bannerRow.value : null;
+    if (bannerUrl) {
+      document.getElementById('heroBannerPreview').src = bannerUrl;
+      document.getElementById('heroBannerPreview').classList.remove('d-none');
+      document.getElementById('heroBannerRemoveBtn').classList.remove('d-none');
+    }
+  }
+
+  async function saveHeroBannerUrl(url) {
+    const { error } = await window.supabaseClient
+      .from('platform_settings').update({ value: url }).eq('key', 'hero_banner_url');
+    if (error) throw error;
+  }
+
+  document.getElementById('heroBannerFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById('heroBannerStatus');
+    statusEl.style.color = '#8B8798';
+    statusEl.textContent = 'กำลังบีบอัดรูป...';
+    try {
+      const compressed = await compressImageFile(file, 1600, 0.85);
+      const path = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+      statusEl.textContent = 'กำลังอัปโหลด...';
+      const { error: uploadError } = await window.supabaseClient.storage
+        .from('site-assets')
+        .upload(path, compressed, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+      if (uploadError) throw uploadError;
+
+      const { data: pub } = window.supabaseClient.storage.from('site-assets').getPublicUrl(path);
+      await saveHeroBannerUrl(pub.publicUrl);
+
+      document.getElementById('heroBannerPreview').src = pub.publicUrl;
+      document.getElementById('heroBannerPreview').classList.remove('d-none');
+      document.getElementById('heroBannerRemoveBtn').classList.remove('d-none');
+      statusEl.style.color = '#16A34A';
+      statusEl.textContent = 'อัปโหลดสำเร็จ ใช้งานที่หน้าแรกแล้ว';
+    } catch (err) {
+      statusEl.style.color = '#E14B5A';
+      statusEl.textContent = 'ผิดพลาด: ' + err.message;
+    }
+  });
+
+  document.getElementById('heroBannerRemoveBtn').addEventListener('click', async () => {
+    if (!confirm('ลบแบนเนอร์ แล้วกลับไปใช้ไอคอน+ข้อความเดิมที่หน้าแรกใช่ไหม?')) return;
+    try {
+      await saveHeroBannerUrl(null);
+      document.getElementById('heroBannerPreview').classList.add('d-none');
+      document.getElementById('heroBannerRemoveBtn').classList.add('d-none');
+      document.getElementById('heroBannerFile').value = '';
+      document.getElementById('heroBannerStatus').style.color = '#16A34A';
+      document.getElementById('heroBannerStatus').textContent = 'ลบแล้ว กลับไปใช้แบบเดิมแล้ว';
+    } catch (err) {
+      document.getElementById('heroBannerStatus').style.color = '#E14B5A';
+      document.getElementById('heroBannerStatus').textContent = 'ผิดพลาด: ' + err.message;
+    }
+  });
+
+  async function flashSaved(el) {
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1500);
+  }
+
+  document.getElementById('feedbackEnabledToggle').addEventListener('change', async (e) => {
+    const { error } = await window.supabaseClient
+      .from('platform_settings')
+      .update({ value: e.target.checked })
+      .eq('key', 'feedback_enabled');
+    if (error) {
+      showError('บันทึกไม่สำเร็จ: ' + error.message);
+      e.target.checked = !e.target.checked; // revert on failure
+      return;
+    }
+    flashSaved(document.getElementById('feedbackSaveStatus'));
+  });
+
+  (async () => {
+    const auth = await requireAdmin('login.html');
+    if (!auth) return;
+
+    renderSidebar('settings', auth.user);
+    document.getElementById('loadingScreen').classList.add('d-none');
+    document.getElementById('app').classList.remove('d-none');
+
+    await loadSettings();
+  })();
+</script>
+</body>
+</html>

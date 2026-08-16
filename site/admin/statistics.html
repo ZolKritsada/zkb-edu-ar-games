@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZKB EduGames Admin — Statistics</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+  /* ============================================================
+     Viz roles — สีเดียว (indigo, ตรงกับ --brand ของระบบ) เพราะทุกกราฟหน้านี้
+     เป็น single-series (นับจำนวนครั้งเล่น) ไม่ต้องมี categorical hue หลายสี
+     ============================================================ */
+  .viz-root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --text-primary: #1E1B2E;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --gridline: #e1e0d9;
+    --baseline: #c3c2b7;
+    --series-1: #6366F1;
+    --series-1-soft: #E0E1FA;
+    --series-1-fill: rgba(99,102,241,0.12);
+  }
+
+  .empty-note { font-size:0.8rem; color:#8B8798; font-family:'Sarabun',sans-serif; text-align:center; padding:2rem 0; }
+
+  /* --- Bar chart --- */
+  .bar-row { display:flex; align-items:center; gap:0.75rem; padding:0.5rem 0; }
+  .bar-label { width:180px; flex-shrink:0; font-size:0.82rem; font-family:'Sarabun',sans-serif; color:var(--text-primary); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-track { flex:1; background:var(--gridline); border-radius:999px; height:14px; position:relative; overflow:hidden; }
+  .bar-fill { background:var(--series-1); height:100%; border-radius:999px; transition:width .3s ease; }
+  .bar-value { width:44px; flex-shrink:0; font-size:0.8rem; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+
+  /* --- Line chart --- */
+  .line-tooltip {
+    position:absolute; pointer-events:none; background:#1E1B2E; color:#fff;
+    font-size:0.72rem; font-family:'Sarabun',sans-serif; padding:0.3rem 0.55rem; border-radius:0.4rem;
+    transform:translate(-50%,-130%); white-space:nowrap; opacity:0; transition:opacity .1s;
+  }
+  .line-tooltip.show { opacity:1; }
+  .hover-dot { fill:var(--series-1); stroke:#fff; stroke-width:2; opacity:0; }
+</style>
+</head>
+<body>
+<div id="loadingScreen">
+  <span class="spinner-border spinner-border-sm text-primary"></span> กำลังตรวจสอบสิทธิ์...
+</div>
+
+<div id="app" class="d-none">
+  <div class="d-flex">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="flex-fill p-4 p-lg-5">
+      <h1 class="fw-800 mb-0" style="font-size:1.5rem; letter-spacing:-0.02em;">Statistics</h1>
+      <p class="text-sarabun text-muted mb-4" style="font-size:0.85rem;">สถิติการเล่นเกมทั้งแพลตฟอร์ม</p>
+
+      <div id="alertBox" class="alert alert-danger d-none text-sarabun py-2 px-3" style="font-size:0.85rem;"></div>
+
+      <div class="row row-cols-1 row-cols-md-4 g-3 mb-4">
+        <div class="col">
+          <div class="stat-card p-3 h-100">
+            <div class="stat-icon bg-brand-soft mb-3"><i class="bi bi-eye-fill"></i></div>
+            <div class="stat-num" style="color:var(--brand-dark);" id="statTotalVisits">–</div>
+            <div class="stat-label">เข้าชมเว็บทั้งหมด</div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="stat-card p-3 h-100">
+            <div class="stat-icon bg-brand-soft mb-3"><i class="bi bi-controller"></i></div>
+            <div class="stat-num" style="color:var(--brand-dark);" id="statTotalPlays">–</div>
+            <div class="stat-label">เล่นทั้งหมด (ทุกช่วงเวลา)</div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="stat-card p-3 h-100">
+            <div class="stat-icon bg-ok-soft mb-3"><i class="bi bi-calendar-week"></i></div>
+            <div class="stat-num text-success" id="statWeekPlays">–</div>
+            <div class="stat-label">เล่นใน 7 วันล่าสุด</div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="stat-card p-3 h-100">
+            <div class="stat-icon bg-warn-soft mb-3"><i class="bi bi-trophy"></i></div>
+            <div class="stat-num" style="font-size:1.05rem; color:#D97706;" id="statTopGame">–</div>
+            <div class="stat-label">เกมที่เล่นมากที่สุด</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card p-4 mb-4 viz-root">
+        <h2 class="fw-700 mb-1" style="font-size:0.95rem;">จำนวนครั้งที่เล่น แยกตามเกม</h2>
+        <p class="text-sarabun mb-3" style="font-size:0.78rem; color:var(--text-muted);">เรียงจากมากไปน้อย · ทุกช่วงเวลา</p>
+        <div id="barChart"></div>
+        <p class="empty-note d-none" id="barEmpty">ยังไม่มีข้อมูลการเล่น</p>
+      </div>
+
+      <div class="section-card p-4 viz-root">
+        <h2 class="fw-700 mb-1" style="font-size:0.95rem;">แนวโน้มการเล่น 14 วันล่าสุด</h2>
+        <p class="text-sarabun mb-3" style="font-size:0.78rem; color:var(--text-muted);">จำนวนครั้งที่เล่นต่อวัน (ทุกเกมรวมกัน)</p>
+        <div style="position:relative;">
+          <svg id="lineChart" viewBox="0 0 720 220" style="width:100%; height:auto; overflow:visible;"></svg>
+          <div class="line-tooltip" id="lineTooltip"></div>
+        </div>
+        <p class="empty-note d-none" id="lineEmpty">ยังไม่มีข้อมูลการเล่น</p>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../supabase-config.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin-ui.js"></script>
+<script>
+  function showError(msg) { const el = document.getElementById('alertBox'); el.textContent = msg; el.classList.remove('d-none'); }
+
+  function renderBarChart(gameCounts) {
+    const wrap = document.getElementById('barChart');
+    const rows = Object.entries(gameCounts).sort((a, b) => b[1] - a[1]);
+    document.getElementById('barEmpty').classList.toggle('d-none', rows.length > 0);
+    if (rows.length === 0) { wrap.innerHTML = ''; return; }
+
+    const max = rows[0][1];
+    wrap.innerHTML = rows.map(([title, count]) => {
+      const pct = Math.max(4, Math.round((count / max) * 100));
+      return '<div class="bar-row">' +
+        '<div class="bar-label" title="' + title + '">' + title + '</div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+        '<div class="bar-value">' + count + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderLineChart(dayCounts) {
+    const svg = document.getElementById('lineChart');
+    const tooltip = document.getElementById('lineTooltip');
+    const days = Object.keys(dayCounts); // เรียงวันที่จากเก่า-ใหม่มาแล้ว
+    const values = days.map(d => dayCounts[d]);
+    document.getElementById('lineEmpty').classList.toggle('d-none', days.length > 0 && values.some(v => v > 0));
+
+    const W = 720, H = 220, padL = 32, padR = 12, padT = 16, padB = 28;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const maxV = Math.max(1, ...values);
+
+    const x = i => padL + (days.length <= 1 ? plotW / 2 : (i / (days.length - 1)) * plotW);
+    const y = v => padT + plotH - (v / maxV) * plotH;
+
+    // เส้น gridline แนวนอน 4 เส้น (0%, 33%, 66%, 100% ของ maxV)
+    let gridSvg = '';
+    for (let i = 0; i <= 3; i++) {
+      const gy = padT + (plotH / 3) * i;
+      const val = Math.round(maxV - (maxV / 3) * i);
+      gridSvg += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '" stroke="var(--gridline)" stroke-width="1"/>';
+      gridSvg += '<text x="' + (padL - 8) + '" y="' + (gy + 3) + '" font-size="10" fill="var(--text-muted)" text-anchor="end">' + val + '</text>';
+    }
+
+    const points = days.map((d, i) => [x(i), y(values[i])]);
+    const linePath = points.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const areaPath = linePath + ' L' + x(days.length - 1).toFixed(1) + ',' + (padT + plotH) + ' L' + x(0).toFixed(1) + ',' + (padT + plotH) + ' Z';
+
+    // label วันที่ทุกๆ ~3 จุด กันชนกัน
+    const labelEvery = Math.ceil(days.length / 7);
+    let axisLabels = '';
+    days.forEach((d, i) => {
+      if (i % labelEvery !== 0 && i !== days.length - 1) return;
+      const short = d.slice(5).replace('-', '/'); // MM-DD -> MM/DD
+      axisLabels += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" font-size="10" fill="var(--text-muted)" text-anchor="middle">' + short + '</text>';
+    });
+
+    const hoverDots = points.map((p, i) =>
+      '<circle class="hover-dot" data-i="' + i + '" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="5"></circle>'
+    ).join('');
+    const hitAreas = points.map((p, i) =>
+      '<rect data-i="' + i + '" x="' + (x(i) - (plotW / Math.max(1, days.length - 1)) / 2).toFixed(1) + '" y="' + padT + '" width="' + (plotW / Math.max(1, days.length)).toFixed(1) + '" height="' + plotH + '" fill="transparent" style="cursor:pointer"></rect>'
+    ).join('');
+
+    svg.innerHTML =
+      gridSvg +
+      '<path d="' + areaPath + '" fill="var(--series-1-fill)" stroke="none"></path>' +
+      '<path d="' + linePath + '" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>' +
+      hoverDots +
+      axisLabels +
+      hitAreas;
+
+    svg.querySelectorAll('rect[data-i]').forEach(rect => {
+      const i = parseInt(rect.dataset.i, 10);
+      rect.addEventListener('mouseenter', () => {
+        const dot = svg.querySelector('.hover-dot[data-i="' + i + '"]');
+        dot.style.opacity = '1';
+        const pt = points[i];
+        const svgRect = svg.getBoundingClientRect();
+        const scaleX = svgRect.width / W;
+        const scaleY = svgRect.height / H;
+        tooltip.style.left = (pt[0] * scaleX) + 'px';
+        tooltip.style.top = (pt[1] * scaleY) + 'px';
+        tooltip.textContent = days[i] + ' · ' + values[i] + ' ครั้ง';
+        tooltip.classList.add('show');
+      });
+      rect.addEventListener('mouseleave', () => {
+        svg.querySelectorAll('.hover-dot').forEach(d => d.style.opacity = '0');
+        tooltip.classList.remove('show');
+      });
+    });
+  }
+
+  async function loadStatistics() {
+    const { count: visitCount } = await window.supabaseClient
+      .from('site_visits').select('*', { count: 'exact', head: true });
+    document.getElementById('statTotalVisits').textContent = visitCount ?? 0;
+
+    const { data: logs, error } = await window.supabaseClient
+      .from('game_play_logs')
+      .select('played_at, games(title)')
+      .order('played_at', { ascending: false });
+    if (error) { showError('โหลดสถิติไม่สำเร็จ: ' + error.message); return; }
+
+    const rows = logs || [];
+    document.getElementById('statTotalPlays').textContent = rows.length;
+
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * 86400000);
+    const weekCount = rows.filter(r => new Date(r.played_at) >= weekAgo).length;
+    document.getElementById('statWeekPlays').textContent = weekCount;
+
+    const gameCounts = {};
+    rows.forEach(r => {
+      const title = r.games ? r.games.title : 'ไม่ทราบชื่อเกม';
+      gameCounts[title] = (gameCounts[title] || 0) + 1;
+    });
+    const topEntry = Object.entries(gameCounts).sort((a, b) => b[1] - a[1])[0];
+    document.getElementById('statTopGame').textContent = topEntry ? topEntry[0] : '–';
+    renderBarChart(gameCounts);
+
+    // นับจำนวนครั้งเล่นต่อวัน ย้อนหลัง 14 วัน (รวมวันที่ไม่มีข้อมูลเป็น 0 ด้วย ให้กราฟเส้นต่อเนื่อง)
+    const dayCounts = {};
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000);
+      const key = d.toISOString().slice(0, 10);
+      dayCounts[key] = 0;
+    }
+    rows.forEach(r => {
+      const key = new Date(r.played_at).toISOString().slice(0, 10);
+      if (key in dayCounts) dayCounts[key]++;
+    });
+    renderLineChart(dayCounts);
+  }
+
+  (async () => {
+    const auth = await requireAdmin('login.html');
+    if (!auth) return;
+
+    renderSidebar('statistics', auth.user);
+    document.getElementById('loadingScreen').classList.add('d-none');
+    document.getElementById('app').classList.remove('d-none');
+
+    await loadStatistics();
+  })();
+</script>
+</body>
+</html>

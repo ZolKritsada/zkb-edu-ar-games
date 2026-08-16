@@ -1,0 +1,3271 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>บวก-ลบ กำฟองคำตอบ AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   บวก-ลบ กำฟองคำตอบ AR — ธีม "Fresh Mint"
+   ============================================================ */
+:root{
+  --pink:#8fe0d0; --pink-d:#3fb8a0;
+  --purple:#a3b8ff; --purple-d:#6d8aff;
+  --blue:#8fd4ff; --blue-d:#4fb8f5;
+  --mint:#9df0a0; --mint-d:#4dd85a;
+  --yellow:#e0f28f; --yellow-d:#c4d83d;
+  --ink:#1f4a45;
+  --card:rgba(255,255,255,.92);
+  --shadow:0 10px 30px rgba(30,120,100,.22);
+  --radius:26px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden}
+body{
+  font-family:'Mali','Noto Sans Thai',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  color:var(--ink);
+  background:linear-gradient(135deg,#d4f5e8 0%,#e0f7ef 45%,#eafff5 100%);
+  touch-action:none; user-select:none;
+}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+
+/* ---------- DOM overlay สำหรับตัวเลขในฟอง ---------- */
+#zoneOverlay{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
+#zoneOverlay.playing{display:block}
+.zone-label{
+  position:absolute; display:flex;
+  align-items:center; justify-content:center; text-align:center;
+  color:var(--ink); font-family:'Mali','Noto Sans Thai',system-ui,sans-serif;
+  font-weight:700; line-height:1;
+  will-change:transform,left,top,width,height;
+  transform:translate(0,0); transition:none; user-select:none;
+  border-radius:50%;
+}
+.zone-label .zl-glyph{
+  line-height:1; font-size:var(--glyph-size,3em);
+  color:var(--letter-color,var(--ink));
+  -webkit-text-stroke:var(--stroke-w,3px) rgba(255,255,255,.95);
+  paint-order:stroke fill;
+  white-space:nowrap;
+}
+
+/* ---------- ส่วนประกอบ UI ทั่วไป ---------- */
+.card{
+  background:var(--card); border-radius:var(--radius);
+  box-shadow:var(--shadow); backdrop-filter:blur(8px);
+  border:3px solid #fff;
+}
+.btn{
+  font-family:inherit; font-weight:700; cursor:pointer; border:none;
+  border-radius:999px; padding:.7em 1.4em; font-size:clamp(15px,2vw,20px);
+  color:#fff; background:linear-gradient(180deg,var(--pink),var(--pink-d));
+  box-shadow:0 6px 0 #e0508c,0 10px 22px rgba(224,80,140,.35);
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #e0508c}
+.btn.big{font-size:clamp(19px,3vw,28px);padding:.8em 1.8em}
+.btn.mint{background:linear-gradient(180deg,var(--mint),var(--mint-d));box-shadow:0 6px 0 #2fb98c,0 10px 22px rgba(47,185,140,.3)}
+.btn.mint:active{box-shadow:0 2px 0 #2fb98c}
+.btn.purple{background:linear-gradient(180deg,var(--purple),var(--purple-d));box-shadow:0 6px 0 #7a4de0,0 10px 22px rgba(122,77,224,.3)}
+.btn.purple:active{box-shadow:0 2px 0 #7a4de0}
+.btn.ghost{
+  background:#fff;color:var(--ink);box-shadow:0 4px 0 #e3d5f0,0 8px 18px rgba(120,80,150,.18);
+}
+.btn.ghost:active{box-shadow:0 1px 0 #e3d5f0}
+
+/* ปุ่มไอคอนกลม (มุมขวาบนตอนเล่น) */
+.icon-btn{
+  width:clamp(42px,5.5vw,58px); height:clamp(42px,5.5vw,58px);
+  border-radius:50%; border:3px solid #fff; cursor:pointer;
+  font-size:clamp(18px,2.4vw,26px); line-height:1;
+  background:var(--card); color:var(--ink);
+  box-shadow:var(--shadow); display:grid; place-items:center;
+  transition:transform .12s ease; font-family:inherit; padding:0;
+}
+.icon-btn:hover{transform:scale(1.08)}
+.icon-btn.off{background:#f0e6f5;opacity:.65}
+
+/* ---------- ชั้นซ้อนหน้าจอ ---------- */
+.overlay{
+  position:fixed; inset:0; z-index:60; display:flex;
+  align-items:center; justify-content:center; padding:14px;
+  overflow-y:auto;
+  background:linear-gradient(135deg,rgba(255,217,236,.94),rgba(226,212,255,.94),rgba(205,239,255,.94));
+}
+.overlay.hidden{display:none}
+/* !important เพราะคลาสอย่าง .start-row ตั้ง display ไว้ทีหลังใน stylesheet จะชนะ .hidden เฉย ๆ */
+.hidden{display:none !important}
+.panel{
+  width:min(820px,100%); max-height:96vh; overflow-y:auto;
+  padding:clamp(12px,1.8vw,22px); text-align:center;
+}
+
+/* ---------- ชื่อเกม ---------- */
+.title-main{
+  font-size:clamp(26px,5vw,48px); font-weight:700; line-height:1.1; margin:0;
+  background:linear-gradient(90deg,var(--pink-d),var(--purple-d),var(--blue-d));
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(255,255,255,.9));
+}
+.title-sub{
+  display:block; font-size:clamp(16px,2.8vw,26px); font-weight:600;
+  color:var(--purple-d); margin-top:2px;
+}
+.tagline{font-size:clamp(13px,1.9vw,18px);margin:.5em 0 0;color:#7a6689}
+
+/* ---------- วิธีเล่น 3 ขั้น ---------- */
+.steps{
+  display:flex; gap:8px; justify-content:center; flex-wrap:wrap;
+  margin:clamp(6px,1vw,10px) 0;
+}
+.step{
+  flex:1 1 150px; min-width:130px; padding:7px 6px; border-radius:18px;
+  background:#fff; border:3px dashed var(--purple); font-weight:600;
+  font-size:clamp(12px,1.5vw,15px);
+}
+.step .ico{display:block;font-size:clamp(20px,3vw,28px);margin-bottom:1px}
+.step .num{
+  display:inline-block; background:var(--purple-d); color:#fff;
+  border-radius:999px; padding:0 .6em; font-size:.8em; margin-bottom:4px;
+}
+
+/* ---------- กล่องเลือกค่า ---------- */
+/* จอกว้าง: วางตัวเลือกทั้งสามเรียงข้างกัน ปุ่มเริ่มเกมจะได้ไม่ตกจอ */
+.settings{display:grid;grid-template-columns:1fr;gap:9px;margin:8px 0}
+@media (min-width:740px){
+  .settings{grid-template-columns:1.15fr 1fr 1fr;gap:11px;align-items:stretch}
+  .settings .chips{flex-direction:column;align-items:stretch}
+  .settings .chip{width:100%}
+}
+
+/* แต่ละกลุ่มเป็นกล่องแยกที่มีสีประจำตัว ไม่งั้นปุ่มทั้งหมดจะดูเป็นตารางเดียวกันจนสับสน */
+.setting{
+  margin:0; padding:8px 8px 9px; border-radius:20px;
+  background:var(--tint); border:3px solid var(--accent);
+  display:flex; flex-direction:column; gap:6px;
+}
+.setting.s-mode{--accent:var(--purple); --accent-d:var(--purple-d); --tint:#f7f2ff}
+.setting.s-diff{--accent:var(--blue);   --accent-d:var(--blue-d);   --tint:#eff8ff}
+.setting.s-ctrl{--accent:var(--pink);   --accent-d:var(--pink-d);   --tint:#fff2f7}
+.setting.s-session{--accent:var(--yellow); --accent-d:var(--yellow-d); --tint:#fffaea}
+.setting.s-time{--accent:var(--blue);   --accent-d:var(--blue-d);   --tint:#eff8ff}
+.setting.s-rate{--accent:var(--mint);   --accent-d:var(--mint-d);   --tint:#eefaf4}
+.setting.s-team{--accent:var(--purple); --accent-d:var(--purple-d); --tint:#f7f2ff; margin-top:10px}
+
+/* ปุ่มเปิด "ตั้งค่าเพิ่มเติม" */
+.adv-toggle{
+  font-family:inherit; font-weight:700; font-size:clamp(12px,1.6vw,15px);
+  color:var(--purple-d); background:#f4efff; border:2px dashed var(--purple);
+  border-radius:14px; padding:.5em 1em; margin:10px auto 0; cursor:pointer; display:block;
+}
+.adv-toggle .caret{display:inline-block; transition:transform .2s ease}
+.adv-toggle.open .caret{transform:rotate(180deg)}
+.adv{margin-top:8px}
+
+/* ช่องกรอกชื่อทีม */
+.team-names{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.team-input{
+  font-family:inherit; font-size:clamp(12px,1.6vw,15px); font-weight:600; text-align:center;
+  width:min(140px,42vw); padding:.4em .7em; border-radius:12px;
+  border:3px solid var(--purple); background:#fff; color:var(--ink);
+}
+.team-input:focus{outline:none;border-color:var(--purple-d);box-shadow:0 0 0 3px rgba(155,109,255,.25)}
+
+.setting-label{
+  font-size:clamp(12px,1.6vw,16px); font-weight:700; margin:0; display:block;
+  color:var(--accent-d);
+}
+/* ปุ่มในกล่องใช้สีของกลุ่มตัวเอง ทั้งตอนปกติและตอนถูกเลือก */
+.setting .chip{border-color:var(--accent); background:#fff}
+.setting .chip.on{
+  background:linear-gradient(180deg,var(--accent),var(--accent-d));
+  color:#fff; border-color:#fff;
+  box-shadow:0 4px 12px rgba(90,60,140,.28);
+}
+#btnTryVoice{margin-top:auto;font-size:clamp(11px,1.35vw,14px);padding:.35em .85em;align-self:center}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.chip{
+  font-family:inherit; font-size:clamp(12px,1.6vw,15px); font-weight:600;
+  padding:.42em .95em; border-radius:999px; cursor:pointer;
+  background:#fff; color:var(--ink); border:3px solid var(--blue);
+  transition:transform .1s ease;
+}
+.chip:hover{transform:translateY(-2px)}
+.chip.on{background:linear-gradient(180deg,var(--blue),var(--blue-d));color:#fff;border-color:#fff;box-shadow:0 4px 12px rgba(79,184,245,.4)}
+.chip small{display:block;font-weight:400;font-size:.78em;opacity:.85}
+
+.note{
+  background:#fffbe8; border:3px solid var(--yellow); border-radius:18px;
+  padding:7px 12px; font-size:clamp(12px,1.5vw,15px); margin:7px 0;
+}
+.start-row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.credit{margin-top:10px;font-size:clamp(11px,1.4vw,13px);color:#8b7a9b;line-height:1.5}
+
+/* ลิงก์กลับหน้าแรก (platform hub) — อยู่ท้ายการ์ดของทุกจอในเกม */
+.home-link{
+  display:inline-block;margin-top:12px;font-weight:700;
+  font-size:clamp(12px,1.7vw,15px);color:var(--purple-d);
+  padding:.4em 1em;border-radius:999px;border:2px dashed var(--purple);
+}
+.home-link:hover{background:#f7f2ff}
+.credit p{margin:.15em 0}
+.tagline{margin-top:.3em}
+.credit strong{color:var(--purple-d)}
+
+/* ---------- ผลตรวจระบบ ---------- */
+#sysPanel{
+  text-align:left; margin-top:12px; padding:12px 14px; border-radius:18px;
+  background:#f7f2ff; border:3px solid var(--purple);
+  font-size:clamp(12px,1.6vw,15px);
+}
+#sysPanel.hidden{display:none}
+.sys-row{display:flex;gap:8px;align-items:flex-start;padding:5px 0;line-height:1.45}
+.sys-row .mark{flex:0 0 1.4em;font-size:1.1em}
+
+/* ---------- HUD ระหว่างเล่น ---------- */
+#hud{
+  position:fixed; inset:0; z-index:40; pointer-events:none;
+  display:flex; flex-direction:column; justify-content:space-between;
+  padding:clamp(8px,1.6vw,18px);
+}
+#hud.hidden{display:none}
+#hud button{pointer-events:auto}
+.hud-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.hud-side{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+.hud-right{align-items:flex-end}
+.pill{
+  background:var(--card); border:3px solid #fff; border-radius:999px;
+  padding:.35em .9em; font-weight:700; font-size:clamp(13px,1.9vw,19px);
+  box-shadow:var(--shadow); white-space:nowrap;
+}
+.icon-row{display:flex;gap:6px}
+
+/* การ์ดโจทย์กลางจอบน — ขยายนิดหน่อยให้โจทย์เลขอ่านง่ายขึ้น */
+.prompt-card{
+  background:var(--card); border:4px solid #fff; border-radius:28px;
+  box-shadow:var(--shadow); padding:.65em 1.5em .8em; text-align:center;
+  flex:0 1 auto; min-width:min(320px,56vw); max-width:min(540px,80vw);
+  box-sizing:border-box;
+}
+.prompt-title{
+  font-size:clamp(12px,1.85vw,17px); font-weight:700; letter-spacing:.12em;
+  color:var(--purple-d);
+}
+.prompt-target{
+  font-size:clamp(40px,7.5vw,76px); font-weight:700; line-height:1.05;
+  color:var(--ink); text-shadow:0 3px 0 #fff,0 6px 12px rgba(30,120,100,.25);
+  white-space:nowrap;
+}
+.prompt-th{font-size:clamp(13px,2vw,19px);color:#7a6689;margin-top:.15em;line-height:1.2}
+.timer-track{
+  height:11px; border-radius:999px; background:#eee2f2; overflow:hidden;
+  margin-top:6px; border:2px solid #fff;
+}
+.timer-fill{
+  height:100%; width:100%; border-radius:999px;
+  background:linear-gradient(90deg,var(--mint-d),var(--blue-d));
+  transition:width .1s linear;
+}
+.timer-fill.warn{background:linear-gradient(90deg,#ffb347,#ff6b6b)}
+.timer-text{font-size:clamp(11px,1.6vw,15px);font-weight:700;color:#7a6689;margin-top:2px}
+
+/* แถบล่าง */
+.hud-bottom{display:flex;flex-direction:column;align-items:center;gap:6px}
+.hint{
+  background:var(--card); border:3px solid #fff; border-radius:999px;
+  padding:.3em 1em; font-weight:600; font-size:clamp(12px,1.8vw,17px);
+  box-shadow:var(--shadow);
+}
+.status{
+  background:rgba(74,53,85,.82); color:#fff; border-radius:999px;
+  padding:.25em .9em; font-size:clamp(10px,1.5vw,14px); font-weight:600;
+}
+
+/* ---------- ข้อความกลางจอ (คำชม / ลองใหม่) ---------- */
+#toast{
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%) scale(.6);
+  z-index:50; pointer-events:none; opacity:0;
+  font-weight:700; text-align:center; line-height:1.2;
+  font-size:clamp(30px,7vw,68px);
+  padding:.3em .8em; border-radius:30px; border:5px solid #fff;
+  box-shadow:0 12px 40px rgba(80,40,110,.35);
+  transition:opacity .18s ease, transform .18s cubic-bezier(.2,1.5,.4,1);
+}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast.good{background:linear-gradient(180deg,#b6f5d8,#4fd8a8);color:#0d6b4c}
+#toast.bad{background:linear-gradient(180deg,#ffe1b0,#ffb347);color:#8a4b00}
+#toast.reveal{background:linear-gradient(180deg,#d9c8ff,#9b6dff);color:#fff}
+#toast .sub{display:block;font-size:.42em;font-weight:600;opacity:.9;margin-top:.2em}
+
+/* ---------- หน้าจอสรุปผล ---------- */
+.score-big{
+  font-size:clamp(46px,11vw,110px); font-weight:700; line-height:1;
+  color:var(--purple-d); text-shadow:0 4px 0 #fff,0 10px 20px rgba(155,109,255,.3);
+}
+.score-big small{font-size:.4em;color:#9b8aae}
+.stars{font-size:clamp(38px,9vw,80px);line-height:1.1;letter-spacing:.06em}
+.result-msg{font-size:clamp(16px,2.6vw,26px);font-weight:700;color:var(--pink-d);margin:.2em 0 .4em}
+.stat{font-size:clamp(12px,1.7vw,16px);color:#7a6689}
+.result-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+
+/* ตารางอันดับทีม (หน้าสรุป) */
+.team-rank{margin:10px auto 4px;max-width:420px;text-align:left}
+.team-rank h3{margin:.2em 0 .4em;text-align:center;color:var(--purple-d);font-size:clamp(15px,2.2vw,20px)}
+.rank-row{
+  display:flex;align-items:center;gap:10px;padding:.45em .8em;margin:5px 0;
+  border-radius:14px;background:#f7f2ff;border:2px solid var(--purple);
+  font-size:clamp(14px,2vw,18px);font-weight:700;
+}
+.rank-row.lead{background:linear-gradient(180deg,#fff6d8,#ffe9a8);border-color:var(--yellow-d)}
+.rank-row .rk{font-size:1.2em;min-width:1.4em;text-align:center}
+.rank-row .rn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-row .rs{color:var(--purple-d)}
+.rank-row.lead .rs{color:#c98a00}
+
+/* บันทึกสำหรับครู: โจทย์ที่ควรทบทวน */
+.teacher-note{
+  margin:10px auto 0;max-width:460px;padding:8px 12px;border-radius:14px;
+  background:#eff8ff;border:2px solid var(--blue);
+  font-size:clamp(12px,1.7vw,15px);color:#3a6b8a;line-height:1.7;text-align:left;
+}
+.teacher-note .tn-label{font-weight:700;color:var(--blue-d)}
+.miss-chip{
+  display:inline-block;min-width:1.5em;text-align:center;margin:2px;padding:.05em .5em;
+  border-radius:8px;background:var(--blue-d);color:#fff;font-weight:800;
+}
+
+/* หน้าจอพักเกม */
+.pause-card{max-width:420px}
+.pause-emoji{font-size:clamp(44px,9vw,72px);line-height:1}
+.pause-title{font-size:clamp(22px,4vw,34px);color:var(--purple-d);margin:.1em 0}
+.pause-sub{color:#8b7a9b;margin:.1em 0 1em;font-size:clamp(13px,1.9vw,16px)}
+
+/* ป็อปอัพชวนตรวจระบบ — ต้องลอยเหนือหน้าเริ่ม (overlay ปกติ z-index:60) */
+#precheckScreen{z-index:90;background:rgba(90,74,106,.35);backdrop-filter:blur(3px)}
+.precheck-card{max-width:520px}
+.pc-mascot{position:relative;height:clamp(64px,12vw,96px);margin-bottom:2px}
+.pc-mascot .pc-bubble{
+  font-size:clamp(52px,10vw,84px);line-height:1;display:inline-block;
+  animation:pcFloat 2.6s ease-in-out infinite;
+}
+.pc-mascot .pc-glass{
+  position:absolute;font-size:clamp(30px,6vw,48px);line-height:1;
+  transform:translate(-58%,38%);animation:pcPeek 2.6s ease-in-out infinite;
+}
+@keyframes pcFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes pcPeek{0%,100%{transform:translate(-58%,38%) rotate(-8deg)}50%{transform:translate(-58%,30%) rotate(10deg)}}
+.pc-title{font-size:clamp(20px,3.6vw,30px);color:var(--purple-d);margin:.15em 0}
+.pc-sub{color:#7a6689;font-size:clamp(13px,1.9vw,16px);line-height:1.6;margin:.2em 0 1em}
+.pc-sub b{color:var(--pink-d)}
+.pc-results{
+  text-align:left;background:#faf7ff;border:2px solid var(--purple);
+  border-radius:16px;padding:10px 14px;margin:0 0 12px;
+  font-size:clamp(12px,1.7vw,15px);max-height:44vh;overflow-y:auto;
+}
+
+/* จอเตรียมทีม */
+.ready-card{max-width:460px}
+.ready-turn{font-size:clamp(13px,2vw,17px);font-weight:700;color:#8b7a9b}
+.ready-team{font-size:clamp(30px,6vw,54px);font-weight:800;line-height:1.1;margin:.1em 0 .2em;
+  background:linear-gradient(90deg,var(--pink-d),var(--purple-d));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ready-info{font-size:clamp(14px,2.2vw,19px);color:var(--ink);margin-bottom:.6em}
+.ready-info b{color:var(--pink-d)}
+.ready-prev{margin:.4em auto .8em;max-width:340px;background:#f7f2ff;border:2px solid var(--purple);border-radius:14px;padding:8px 12px}
+.ready-prev .rp-title{font-weight:700;color:var(--purple-d);font-size:clamp(12px,1.7vw,15px);margin-bottom:3px}
+.ready-prev .rp-row{display:flex;justify-content:space-between;gap:10px;font-size:clamp(13px,1.9vw,16px);font-weight:600;padding:2px 0}
+.ready-hint{color:#8b7a9b;font-size:clamp(12px,1.7vw,15px);margin-top:.8em}
+
+/* เลขนับถอยหลังตัวใหญ่กลางจอ (10 วิสุดท้าย) */
+#bigCount{
+  position:absolute; top:46%; left:50%; transform:translate(-50%,-50%);
+  z-index:60; pointer-events:none;
+  font-family:inherit; font-weight:800; font-size:min(42vh,38vw);
+  line-height:1; color:#fff;
+  text-shadow:0 0 18px rgba(79,184,245,.8), 0 8px 30px rgba(0,0,0,.35);
+  -webkit-text-stroke:4px var(--blue-d);
+}
+#bigCount.urgent{ -webkit-text-stroke-color:var(--pink-d); text-shadow:0 0 20px rgba(255,111,168,.85), 0 8px 30px rgba(0,0,0,.35); }
+#bigCount.pulse{ animation:bcPulse .5s ease-out; }
+@keyframes bcPulse{ 0%{transform:translate(-50%,-50%) scale(1.35);opacity:.4} 100%{transform:translate(-50%,-50%) scale(1);opacity:1} }
+
+/* จอเตี้ย (โน้ตบุ๊กหน้าต่างเล็ก / โปรเจกเตอร์ 1024x600) */
+@media (max-height:700px){
+  .panel{padding:10px 14px}
+  .title-main{font-size:clamp(22px,3.6vw,34px)}
+  .title-sub{font-size:clamp(13px,1.9vw,18px)}
+  .tagline{font-size:clamp(11px,1.35vw,13px)}
+  .steps{margin:5px 0;gap:6px}
+  .step{padding:5px 6px;font-size:clamp(11px,1.3vw,13px);border-width:2px}
+  .step .ico{font-size:clamp(17px,2.2vw,22px)}
+  .settings{margin:6px 0;gap:8px}
+  .setting{padding:6px 7px 7px;gap:5px;border-width:2px}
+  .setting-label{font-size:clamp(11px,1.35vw,14px)}
+  .chip{padding:.3em .8em;font-size:clamp(11px,1.35vw,13px)}
+  .note{padding:5px 10px;margin:5px 0;font-size:clamp(11px,1.35vw,13px);border-width:2px}
+  .btn.big{font-size:clamp(15px,2.1vw,21px);padding:.55em 1.3em}
+}
+
+@media (max-width:560px){
+  .hud-top{flex-wrap:wrap}
+  .prompt-card{order:-1;width:100%}
+  .hud-side{flex-direction:row}
+  .hud-right{width:100%;justify-content:flex-end}
+}
+</style>
+</head>
+<body>
+
+<!-- กล้อง: ซ่อนไว้ ใช้เป็นแหล่งภาพให้ canvas วาดเอง (เพื่อให้พิกัดกระจกตรงกัน) -->
+<video id="video" playsinline muted autoplay style="display:none"></video>
+
+<!-- พื้นที่วาดเกมทั้งหมด -->
+<canvas id="stage"></canvas>
+<div id="zoneOverlay" aria-hidden="true"></div>
+
+<!-- ============ HUD ระหว่างเล่น ============ -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-side">
+      <div class="pill">⭐ <span id="hudScore">0</span></div>
+      <div class="pill">📋 <span id="hudRound">1/10</span></div>
+    </div>
+
+    <div class="prompt-card">
+      <div class="prompt-title" id="promptTitle">คำตอบคือ?</div>
+      <div class="prompt-target" id="promptTarget">3 + 5 = ?</div>
+      <div class="prompt-th" id="promptTh"></div>
+      <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+      <div class="timer-text"><span id="timerText">12</span> วินาที</div>
+    </div>
+
+    <div class="hud-side hud-right">
+      <div class="icon-row">
+        <button class="icon-btn" id="btnRepeat" title="ฟังอีกครั้ง">🔁</button>
+        <button class="icon-btn" id="btnMute" title="เปิด/ปิดเสียง">🔊</button>
+      </div>
+      <div class="icon-row">
+        <button class="icon-btn" id="btnHide" title="ซ่อน/แสดงโจทย์">🙈</button>
+        <button class="icon-btn" id="btnPause" title="พักเกม">⏸️</button>
+        <button class="icon-btn" id="btnFull" title="เต็มหน้าจอ">⛶</button>
+        <a class="icon-btn" href="index.html" title="กลับหน้าแรก">🏠</a>
+        <button class="icon-btn" id="btnQuit" title="กลับเมนูเกมนี้">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="hint" id="hudHint">🖐️ กำมือจับฟองตัวเลขที่เป็นคำตอบ</div>
+    <div class="status" id="hudStatus">กำลังเตรียมระบบ...</div>
+  </div>
+
+  <!-- นับถอยหลังตัวใหญ่ 10 วินาทีสุดท้าย (โหมดจับเวลา) -->
+  <div id="bigCount" class="hidden"></div>
+</div>
+
+<!-- ข้อความกลางจอ -->
+<div id="toast"></div>
+
+<!-- ============ ป็อปอัพชวนตรวจระบบ (เด้งครั้งแรกที่เข้าเกม) ============ -->
+<div class="overlay hidden" id="precheckScreen">
+  <div class="panel card precheck-card">
+    <div class="pc-mascot"><span class="pc-bubble">🫧</span><span class="pc-glass">🔍</span></div>
+    <h2 class="pc-title">เช็กความพร้อมก่อนเล่นกันเถอะ!</h2>
+    <p class="pc-sub">ใช้เวลาแป๊บเดียว ✨ จะได้รู้ว่า<b>กล้อง</b> <b>เสียง</b> และ<b>ระบบจับมือ</b> พร้อมลุยไหม</p>
+
+    <div id="precheckPanel" class="pc-results hidden"></div>
+
+    <div class="start-row" id="precheckActions">
+      <button class="btn big mint" id="btnPrecheckRun">🔍 ตรวจระบบเลย</button>
+      <button class="btn ghost" id="btnPrecheckSkip">ข้ามไปก่อน</button>
+    </div>
+    <div class="start-row hidden" id="precheckDone">
+      <button class="btn big" id="btnPrecheckPlay">🎮 ไปเล่นกันเลย!</button>
+    </div>
+    <a class="home-link" href="index.html">🏠 กลับหน้าแรก</a>
+  </div>
+</div>
+
+<!-- ============ จอเตรียมทีม (คั่นก่อนแต่ละทีมออกเล่น) ============ -->
+<div class="overlay hidden" id="readyScreen">
+  <div class="panel card ready-card">
+    <div class="ready-turn" id="readyTurn">ตาที่ 1</div>
+    <div class="ready-team" id="readyTeam">ทีม A</div>
+    <div class="ready-info" id="readyInfo"></div>
+    <div class="ready-prev" id="readyPrev"></div>
+    <button class="btn big mint" id="btnTeamGo">▶️ เริ่มเล่นทีมนี้</button>
+    <p class="ready-hint">ให้เด็กทีมนี้เตรียมตัวหน้าจอ แล้วครูกดปุ่มเพื่อเริ่ม</p>
+    <a class="home-link" href="index.html">🏠 กลับหน้าแรก</a>
+  </div>
+</div>
+
+<!-- ============ หน้าจอพักเกม ============ -->
+<div class="overlay hidden" id="pauseScreen">
+  <div class="panel card pause-card">
+    <div class="pause-emoji">⏸️</div>
+    <h2 class="pause-title">พักเกมอยู่</h2>
+    <p class="pause-sub">เวลาและการตรวจจับหยุดชั่วคราว</p>
+    <div class="start-row">
+      <button class="btn big mint" id="btnResume">▶️ เล่นต่อ</button>
+      <button class="btn purple" id="btnPauseQuit">⏹️ จบเกมนี้</button>
+    </div>
+    <a class="home-link" href="index.html">🏠 กลับหน้าแรก</a>
+  </div>
+</div>
+
+<!-- ============ หน้าจอเริ่มเกม ============ -->
+<div class="overlay" id="startScreen">
+  <div class="panel card">
+    <h1 class="title-main">บวก-ลบ กำฟองคำตอบ AR</h1>
+    <p class="tagline">เห็นโจทย์เลข แล้วกำมือจับฟองตัวเลขคำตอบ</p>
+
+    <div class="steps">
+      <div class="step"><span class="ico">👀</span><span class="num">1</span><br>ดูโจทย์เลข</div>
+      <div class="step"><span class="ico">🖐️</span><span class="num">2</span><br>กำมือจับฟองคำตอบ</div>
+      <div class="step"><span class="ico">🎉</span><span class="num">3</span><br>ถูกต้อง! ได้คะแนน</div>
+    </div>
+
+    <!-- ตั้งค่าหลัก — เห็นแค่ 3 อย่าง กดเล่นได้เลย ที่เหลืออยู่ใน "ตั้งค่าเพิ่มเติม" -->
+    <div class="settings">
+      <div class="setting s-mode">
+        <span class="setting-label">🎮 โหมดการเล่น</span>
+        <div class="chips" id="modeChips"></div>
+      </div>
+
+      <div class="setting s-diff">
+        <span class="setting-label">📊 ระดับความยาก</span>
+        <div class="chips" id="diffChips"></div>
+      </div>
+
+      <div class="setting s-ctrl">
+        <span class="setting-label">✋ วิธีจับฟองคำตอบ</span>
+        <div class="chips" id="ctrlChips"></div>
+      </div>
+    </div>
+
+    <!-- ตั้งค่าเพิ่มเติม (พับไว้ ครูค่อยกดเปิด) -->
+    <button class="adv-toggle" id="btnAdv" aria-expanded="false">⚙️ ตั้งค่าเพิ่มเติม (สำหรับครู) <span class="caret">▾</span></button>
+    <div class="adv hidden" id="advPanel">
+      <div class="settings">
+        <div class="setting s-session">
+          <span class="setting-label" id="sessionLabel">🏁 ความยาวเกม</span>
+          <div class="chips seg" id="sessionChips"></div>
+          <div class="chips" id="roundChips"></div>
+          <div class="chips" id="sessionTimeChips"></div>
+        </div>
+
+        <div class="setting s-time">
+          <span class="setting-label">⏱️ เวลาต่อข้อ</span>
+          <div class="chips" id="timeChips"></div>
+        </div>
+
+        <div class="setting s-rate">
+          <span class="setting-label">🗣️ ความเร็วเสียงอ่านโจทย์</span>
+          <div class="chips" id="rateChips"></div>
+          <button class="btn ghost" id="btnTryVoice">🔊 ลองฟังเสียง</button>
+        </div>
+      </div>
+
+      <div class="setting s-team">
+        <span class="setting-label">👥 แข่งเป็นทีม (ผลัดกันทีละทีม)</span>
+        <div class="chips" id="teamChips"></div>
+        <div class="team-names" id="teamNames"></div>
+      </div>
+    </div>
+
+    <div class="note">
+      ยื่นมือมาข้างหน้ากล้อง เจอฟองตัวเลขที่ต้องการแล้ว<b>กำมือจับ</b> · ใช้เมาส์/สัมผัสแตะเลือกแทนได้ทันที
+    </div>
+
+    <div class="start-row">
+      <button class="btn big" id="btnStart">📷 เปิดกล้องและเริ่มเกม</button>
+      <button class="btn ghost" id="btnSysCheck">🔍 ตรวจระบบ</button>
+    </div>
+
+    <div id="sysPanel" class="hidden"></div>
+
+    <a class="home-link" href="index.html">🏠 กลับหน้าแรก</a>
+    <div class="credit">
+      <p><strong>Developed by Zol Kritsada</strong></p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ หน้าจอสรุปผล ============ -->
+<div class="overlay hidden" id="endScreen">
+  <div class="panel card">
+    <h1 class="title-main" style="font-size:clamp(24px,4.6vw,42px)">🎉 จบเกมแล้ว!</h1>
+    <div class="score-big"><span id="endScore">0</span><small id="endTotal">/10</small></div>
+    <div class="stars" id="endStars">⭐</div>
+    <div class="result-msg" id="endMsg"></div>
+    <div class="stat" id="endStat"></div>
+    <!-- ตารางอันดับทีม (โชว์เฉพาะโหมดแข่งทีม) -->
+    <div class="team-rank hidden" id="endTeams"></div>
+    <!-- สรุปสำหรับครู: โจทย์ที่เด็กพลาด -->
+    <div class="teacher-note hidden" id="endMissed"></div>
+    <div class="result-actions">
+      <button class="btn big mint" id="btnReplay">🔄 เล่นอีกครั้ง</button>
+      <button class="btn purple" id="btnMenu">⚙️ ตั้งค่าใหม่</button>
+    </div>
+    <a class="home-link" href="index.html">🏠 กลับหน้าแรก</a>
+    <div class="credit">
+      <p><strong>Developed by Zol Kritsada</strong></p>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   บวก-ลบ กำฟองคำตอบ AR
+
+   โครงสร้างโค้ด (แยกส่วนเพื่อเพิ่มโหมดใหม่ได้ง่าย)
+     1) CONFIG + ข้อมูล        ค่าคงที่ทั้งหมด, ระดับความยาก, ตัวอ่านเลขไทย
+     2) Utils                  ฟังก์ชันช่วยทั่วไป
+     3) AudioSystem            เสียงพูด (Web Speech ภาษาไทย) + เสียงเอฟเฟกต์ (WebAudio)
+     4) CameraSystem           ขอกล้อง / จัดการข้อผิดพลาด
+     5) HandTracker            MediaPipe Hand Landmarker -> จุดกึ่งกลางฝ่ามือ
+     6) PointerSystem          รวมจุดจากมือ + เมาส์/สัมผัส เป็นรายการเดียว
+     7) ModeRegistry           ★ จุดที่เพิ่มโหมดใหม่ / สร้างโจทย์เลข
+     8) BubbleSystem           สร้าง / สุ่มตำแหน่ง / เคลื่อนไหว / แตก
+     9) HitSystem              ตรวจชน + นับเวลาแตะค้าง (dwell)
+    10) RoundSystem            คุมรอบ เวลา และการตัดสิน
+    11) ScoreSystem            คะแนน ดาว ข้อความให้กำลังใจ
+    12) Renderer               วาดทุกอย่างลง canvas
+    13) UI + System Check      ผูกปุ่ม และหน้าตรวจระบบ
+   ================================================================ */
+
+/* ============================================================
+   1) CONFIG + ข้อมูล
+   ============================================================ */
+const CONFIG = {
+  DEFAULT_ROUNDS: 10,        // จำนวนข้อเริ่มต้น
+  ROUND_OPTIONS: [10, 12, 15, 20],  // ตัวเลือกจำนวนข้อ
+  // โหมดกำหนดความยาวเกม: ตามจำนวนข้อ หรือ ตามเวลารวม
+  SESSION_TIMES: [           // วินาทีรวมทั้งเกม (โหมดจับเวลา)
+    { label: '30 วิ', value: 30 },
+    { label: '1 นาที', value: 60 },
+    { label: '2 นาที', value: 120 },
+    { label: '3 นาที', value: 180 },
+    { label: '4 นาที', value: 240 },
+    { label: '5 นาที', value: 300 }
+  ],
+  DEFAULT_SESSION_TIME: 120,
+  CHOICE_COUNT: 4,           // จำนวนฟองต่อข้อ (ถูก 1 + หลอก 3)
+  DWELL_TIME: 0.28,          // วินาทีที่ต้องแตะฟองค้างไว้จึงนับเป็นคำตอบ (โหมดแตะค้าง)
+  // โหมดกำมือจับ — ปรับค่าเองอัตโนมัติตามมือแต่ละคน (ไม่ใช้ตัวเลขตายตัว)
+  OPEN_ARM: 1.00,            // ความกางขั้นต่ำที่ถือว่า "กางแล้ว" (เริ่มจับตาการกำ)
+  GRAB_DROP: 0.40,           // ต้องหุบมือลงจากจุดกางสุดอย่างน้อยเท่านี้ จึงนับว่ากำ
+  GRAB_CEIL: 1.10,           // และตอนกำ มือต้องหุบจนต่ำกว่าค่านี้ (กันการหุบเล็กน้อยแล้วนับ)
+  GRAB_BACKUP_DWELL: 0.85,   // สำรอง: ถ้าระบบกำอ่านไม่ได้ วางมือนิ่งบนฟองนานเท่านี้ก็นับ
+  TIME_OPTIONS: [8, 12, 15], // ตัวเลือกเวลาต่อข้อ
+  DEFAULT_TIME: 12,
+  // ความเร็วเสียงอ่านโจทย์ — เด็ก ป.1 ที่เพิ่งเริ่มเรียนต้องการช้ากว่าปกติมาก
+  SPEECH_RATES: [
+    { label: 'ช้ามาก', sub: 'เพิ่งเริ่มเรียน', value: 0.60 },
+    { label: 'ช้า',    sub: 'แนะนำ',          value: 0.75 },
+    { label: 'ปกติ',   sub: 'คุ้นเคยแล้ว',    value: 0.90 }
+  ],
+  DEFAULT_SPEECH_RATE: 0.75,
+  // ทวนโจทย์ซ้ำอัตโนมัติเมื่อเวลาผ่านไปเท่านี้ (สัดส่วนของเวลาต่อข้อ) และยังไม่มีใครตอบ
+  AUTO_REPEAT_AT: 0.42,
+  CORRECT_DELAY: 1400,       // ms หน่วงหลังตอบถูกก่อนเปลี่ยนข้อ
+  TIMEOUT_DELAY: 2100,       // ms หน่วงหลังเฉลยเมื่อหมดเวลา
+  WRONG_SPEAK_COOLDOWN: 1200,// ms กันเสียง "ลองใหม่" ถี่เกินไป
+  MAX_HANDS: 2,
+  // MediaPipe — กำหนดเวอร์ชันชัดเจน กันพฤติกรรมเปลี่ยนเมื่อ CDN อัปเดต
+  MP_VERSION: '0.10.14'
+};
+CONFIG.MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + CONFIG.MP_VERSION;
+// แหล่งโหลดโมเดล เรียงตามลำดับที่ลอง:
+//   1) ไฟล์ที่โฮสต์เองในโฟลเดอร์ mediapipe/ (เร็ว เสถียร ไม่โดนไฟร์วอลล์โรงเรียนบล็อก)
+//   2) CDN ภายนอก (สำรอง เผื่อไฟล์ local หาย/ยังไม่ได้อัป)
+CONFIG.MP_SOURCES = [
+  {
+    name: 'local',
+    lib:   './mediapipe/vision_bundle.mjs',   // import() แบบ relative อิงตำแหน่งหน้าเว็บ
+    wasm:  './mediapipe/wasm',
+    model: './mediapipe/hand_landmarker.task'
+  },
+  {
+    name: 'cdn',
+    lib:   CONFIG.MP_BASE + '/vision_bundle.mjs',
+    wasm:  CONFIG.MP_BASE + '/wasm',
+    model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+  }
+];
+
+// ระดับความยากของโจทย์ — กำหนดช่วงตัวเลขและชนิดตัวดำเนินการที่ใช้ได้
+const DIFFICULTY = {
+  easy: {
+    label: '🟢 ง่าย',
+    sub: 'บวก จำนวน 1–10',
+    maxNum: 10,
+    ops: ['+'],
+    maxAnswer: 10
+  },
+  medium: {
+    label: '🟡 กลาง',
+    sub: 'บวก-ลบ จำนวน 1–20',
+    maxNum: 20,
+    ops: ['+', '-'],
+    maxAnswer: 20
+  },
+  hard: {
+    label: '🔴 ยาก',
+    sub: 'บวก-ลบ จำนวน 1–100',
+    maxNum: 99,
+    ops: ['+', '-'],
+    maxAnswer: 100
+  }
+};
+
+// คำอ่านตัวเลขภาษาไทย 0–10 (ฐานสำหรับสร้างคำอ่านตัวเลขทุกจำนวน)
+const THAI_NUMBERS = {
+  0: 'ศูนย์', 1: 'หนึ่ง', 2: 'สอง', 3: 'สาม', 4: 'สี่', 5: 'ห้า',
+  6: 'หก', 7: 'เจ็ด', 8: 'แปด', 9: 'เก้า', 10: 'สิบ'
+};
+
+// แปลงตัวเลข (0 ขึ้นไป) เป็นคำอ่านภาษาไทย ใช้กับ TTS อ่านโจทย์
+// กฎการอ่าน: สิบ = "สิบ" ล้วน ๆ, ยี่สิบ = ข้อยกเว้นของ 2 สิบ, ท้าย 1 (ยกเว้น 11) อ่านว่า "เอ็ด"
+function thaiNumber(n) {
+  n = Math.round(n);
+  if (n === 0) return THAI_NUMBERS[0];
+  if (n < 0) return 'ลบ' + thaiNumber(-n);
+  if (n <= 10) return THAI_NUMBERS[n];
+
+  let result = '';
+  if (n >= 100) {
+    const hundreds = Math.floor(n / 100);
+    result += THAI_NUMBERS[hundreds] + 'ร้อย';
+    n = n % 100;
+    if (n === 0) return result;
+  }
+  if (n >= 10) {
+    const tens = Math.floor(n / 10);
+    result += (tens === 1 ? '' : (tens === 2 ? 'ยี่' : THAI_NUMBERS[tens])) + 'สิบ';
+    n = n % 10;
+  }
+  if (n > 0) {
+    result += (n === 1 && result !== '') ? 'เอ็ด' : THAI_NUMBERS[n];
+  }
+  return result;
+}
+
+const PRAISE = ['เก่งมาก!', 'ถูกต้อง!', 'สุดยอด!', 'ยอดเยี่ยม!', 'เยี่ยมเลย!'];
+
+// สีลูกอมของฟอง (ไล่เฉดสว่าง -> เข้ม สำหรับทำ gradient ทรงกลม)
+const CANDY = [
+  { light:'#c2f0e8', mid:'#8fe0d0', dark:'#1f9e88', ink:'#0a4a40' },
+  { light:'#d0d9ff', mid:'#a3b8ff', dark:'#4f68e0', ink:'#15207a' },
+  { light:'#c8ecff', mid:'#8fd4ff', dark:'#2f9ede', ink:'#0b4a70' },
+  { light:'#d0f5d2', mid:'#9df0a0', dark:'#2fb840', ink:'#0a5510' },
+  { light:'#f0f7c2', mid:'#e0f28f', dark:'#a8c020', ink:'#4a5500' },
+  { light:'#c2fff0', mid:'#8fffd8', dark:'#20d8a0', ink:'#0a5540' }
+];
+
+/* ============================================================
+   2) Utils
+   ============================================================ */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand  = (a, b) => a + Math.random() * (b - a);
+const pick  = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+// ตั้งข้อความเฉพาะเมื่อเปลี่ยน (กันการเขียน DOM ทุกเฟรมโดยไม่จำเป็น)
+function setText(el, value) {
+  const s = String(value);
+  if (el && el.textContent !== s) el.textContent = s;
+}
+
+const $ = id => document.getElementById(id);
+
+// กันชื่อทีมที่ครูพิมพ์ไม่ให้แทรก HTML (ป้องกัน XSS จากอินพุต)
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ============================================================
+   3) AudioSystem — เสียงพูด (ไทย) + เสียงเอฟเฟกต์
+   ============================================================ */
+const AudioSystem = (() => {
+  let ctx = null;
+  let voice = null;
+  let voiceReady = false;
+  let lastWrongSpeak = 0;
+
+  // ปลุก AudioContext ต้องทำในจังหวะที่ผู้ใช้กดปุ่ม (นโยบาย autoplay ของเบราว์เซอร์)
+  function unlock() {
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+    } catch (e) { ctx = null; }
+    refreshVoice();
+  }
+
+  function refreshVoice() {
+    if (!('speechSynthesis' in window)) return;
+    let list = [];
+    try { list = window.speechSynthesis.getVoices() || []; } catch (e) { list = []; }
+    if (!list.length) return;
+    const th = list.filter(v => (v.lang || '').toLowerCase().indexOf('th') === 0);
+    if (!th.length) { voiceReady = false; return; }
+    // ★ ต้องได้สำเนียง th-TH ก่อนเสมอตามข้อกำหนด แล้วค่อยถอยไปเสียงไทยอื่น ๆ
+    const isTH = v => (v.lang || '').replace('_', '-').toLowerCase() === 'th-th';
+    const thTH = th.filter(isTH);
+    voice = thTH[0] || th[0];
+    voiceReady = true;
+  }
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.onvoiceschanged = refreshVoice; } catch (e) {}
+    refreshVoice();
+  }
+
+  function speak(text, opts) {
+    if (state.muted || !text) return;
+    if (!('speechSynthesis' in window)) return;
+    const o = opts || {};
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang   = 'th-TH';
+      // ความเร็วตามที่ครูตั้งไว้ที่หน้าเริ่ม (ค่าเริ่มต้นช้ากว่าปกติ ให้เด็ก ป.1 ฟังทัน)
+      u.rate   = o.rate  !== undefined ? o.rate  : state.speechRate;
+      u.pitch  = o.pitch !== undefined ? o.pitch : 1.1; // สูงขึ้นเล็กน้อยให้ฟังเป็นมิตร
+      u.volume = 1;
+      if (voice) u.voice = voice;
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* เสียงพูดใช้ไม่ได้ ก็ยังเล่นเกมต่อได้ */ }
+  }
+
+  function stopSpeak() {
+    if (!('speechSynthesis' in window)) return;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  // โน้ตสั้น ๆ หนึ่งตัว
+  function tone(freq, delay, dur, type, gain) {
+    if (state.muted || !ctx) return;
+    try {
+      const t0 = ctx.currentTime + (delay || 0);
+      const osc = ctx.createOscillator();
+      const g   = ctx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      const peak = gain === undefined ? 0.16 : gain;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + dur + 0.03);
+    } catch (e) {}
+  }
+
+  function correct() {          // อาร์เพจจิโอไล่ขึ้น = รู้สึกสำเร็จ
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.085, 0.26));
+  }
+  function wrong() {            // สองโน้ตนุ่ม ๆ ไล่ลง เบา ไม่กดดันเด็ก
+    tone(392.0, 0.00, 0.16, 'sine', 0.10);
+    tone(311.1, 0.13, 0.24, 'sine', 0.10);
+  }
+  function finish() {           // ทำนองจบเกม
+    [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.14, 0.34));
+    tone(1318.5, 0.72, 0.5, 'triangle', 0.13);
+  }
+  function tick(urgent) {       // เสียงนับถอยหลัง — ยิ่งใกล้หมดเวลายิ่งสูง/เร่ง
+    tone(urgent ? 880 : 660, 0, 0.09, 'square', 0.09);
+  }
+  function pop() {              // เสียงฟองแตก = noise สั้น ๆ ผ่าน bandpass
+    if (state.muted || !ctx) return;
+    try {
+      const dur = 0.11;
+      const len = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      }
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass'; flt.frequency.value = 1400; flt.Q.value = 1.1;
+      const g = ctx.createGain(); g.gain.value = 0.32;
+      src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+      src.start();
+    } catch (e) {}
+  }
+
+  function speakWrongThrottled(text) {
+    const now = performance.now();
+    if (now - lastWrongSpeak < CONFIG.WRONG_SPEAK_COOLDOWN) return;
+    lastWrongSpeak = now;
+    speak(text);
+  }
+
+  return {
+    unlock, speak, stopSpeak, correct, wrong, finish, pop, tick, speakWrongThrottled,
+    hasThaiVoice: () => voiceReady,
+    voiceName: () => (voice ? voice.name + ' (' + voice.lang + ')' : '-'),
+    hasAudioCtx: () => !!ctx
+  };
+})();
+
+/* ============================================================
+   สถานะรวมของเกม
+   ============================================================ */
+const state = {
+  screen: 'start',        // 'start' | 'playing' | 'result'
+  mode: 'addition',
+  difficulty: 'easy',     // 'easy' | 'medium' | 'hard'
+  control: 'grab',        // 'grab' = กางนิ้วแล้วกำจับ · 'dwell' = แตะค้าง
+  sessionMode: 'rounds',  // 'rounds' = จบตามจำนวนข้อ · 'time' = จบตามเวลารวม
+  totalRounds: CONFIG.DEFAULT_ROUNDS,
+  sessionTime: CONFIG.DEFAULT_SESSION_TIME,
+  roundTime: CONFIG.DEFAULT_TIME,
+  speechRate: CONFIG.DEFAULT_SPEECH_RATE,
+  showTarget: true,       // ปุ่ม 🙈 ซ่อนโจทย์เลข (ใช้วัดการฟังจริง)
+  muted: false,
+  paused: false,          // พักเกม (หยุดเวลาและการตัดสิน)
+  autoRepeated: false,    // ทวนโจทย์ซ้ำอัตโนมัติไปแล้วหรือยังในข้อนี้
+
+  // โหมดแข่งทีม — เล่นยกทีม (ทีมหนึ่งเล่นครบก่อน ค่อยทีมถัดไป)
+  teams: [],              // [{name, score, firstTry, time, done}] ว่าง = เล่นเดี่ยว
+  activeTeam: 0,          // ดัชนีทีมที่กำลังเล่นอยู่
+  teamRoundsDone: 0,      // จำนวนข้อที่ทีมปัจจุบันเล่นไปแล้วในตานี้
+
+  round: 0,               // ดัชนีข้อ เริ่มที่ 0
+  score: 0,
+  firstTry: 0,            // จำนวนข้อที่ตอบถูกตั้งแต่ครั้งแรก (สถิติให้ครูดู)
+  wrongThisRound: false,
+  missedProblems: [],     // โจทย์ที่ตอบผิด/ไม่ถูกครั้งแรก เช่น "3+5" (ให้ครูดูว่าต้องเน้นเรื่องไหน)
+
+  timeLeft: 0,            // เวลาที่เหลือของข้อปัจจุบัน
+  sessionLeft: 0,         // เวลาที่เหลือของทั้งเกม (โหมดจับเวลา)
+  roundState: 'idle',     // 'idle' | 'active' | 'resolving'  ← ประตูเดียวที่ใช้ตัดสิน
+  advanceTimer: null,     // กันการเปลี่ยนข้อซ้อน
+
+  targetsUsed: [],        // โจทย์ (key) ที่ออกแล้วในเกมนี้ (ห้ามซ้ำ)
+  question: null,
+  bubbles: [],
+  particles: [],
+  time: 0,                // เวลาสะสม ใช้ทำอนิเมชัน
+  lowPerf: false          // เครื่องช้า → ตัดเอฟเฟกต์หนักออกอัตโนมัติ
+};
+
+/* จำค่าตั้งที่ครูเลือกไว้ในเครื่อง — เปิดครั้งหน้าไม่ต้องตั้งใหม่ */
+const SETTINGS_KEY = 'mathBubblePop';
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      mode: state.mode, difficulty: state.difficulty, control: state.control,
+      sessionMode: state.sessionMode,
+      totalRounds: state.totalRounds, sessionTime: state.sessionTime,
+      roundTime: state.roundTime, speechRate: state.speechRate,
+      showTarget: state.showTarget, muted: state.muted,
+      teamNames: state.teams.map(t => t.name)   // จำชื่อ+จำนวนทีม
+    }));
+  } catch (e) { /* localStorage อาจถูกปิด — ไม่เป็นไร เล่นได้ปกติ */ }
+}
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s.mode && MODES[s.mode]) state.mode = s.mode;
+    if (s.difficulty && DIFFICULTY[s.difficulty]) state.difficulty = s.difficulty;
+    if (s.control === 'grab' || s.control === 'dwell') state.control = s.control;
+    if (s.sessionMode === 'rounds' || s.sessionMode === 'time') state.sessionMode = s.sessionMode;
+    if (CONFIG.ROUND_OPTIONS.indexOf(s.totalRounds) >= 0) state.totalRounds = s.totalRounds;
+    if (CONFIG.SESSION_TIMES.some(o => o.value === s.sessionTime)) state.sessionTime = s.sessionTime;
+    if (CONFIG.TIME_OPTIONS.indexOf(s.roundTime) >= 0) state.roundTime = s.roundTime;
+    if (CONFIG.SPEECH_RATES.some(r => r.value === s.speechRate)) state.speechRate = s.speechRate;
+    if (typeof s.showTarget === 'boolean') state.showTarget = s.showTarget;
+    if (typeof s.muted === 'boolean') state.muted = s.muted;
+    if (Array.isArray(s.teamNames) && s.teamNames.length > 1) {
+      state.teams = s.teamNames.slice(0, 4).map((nm, i) => ({
+        name: String(nm || ('ทีม ' + (i + 1))).slice(0, 14), score: 0, firstTry: 0, time: 0, done: false
+      }));
+    }
+  } catch (e) { /* ข้อมูลเสีย — ใช้ค่าเริ่มต้น */ }
+}
+
+/* ============================================================
+   4) CameraSystem
+   ============================================================ */
+const video  = $('video');
+const canvas = $('stage');
+const ctx2d  = canvas.getContext('2d');
+
+const CameraSystem = (() => {
+  let stream = null;
+  let status = 'idle';   // idle | requesting | ready | denied | notfound | unsupported
+  let message = '';
+
+  async function start() {
+    if (status === 'ready') return true;
+    status = 'requesting';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      status = 'unsupported';
+      message = 'เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง';
+      return false;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      status = 'ready';
+      return true;
+    } catch (err) {
+      const name = err && err.name ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        status = 'denied';
+        message = 'ผู้ใช้ไม่อนุญาตให้เปิดกล้อง (หรือหน้าเว็บไม่ใช่ HTTPS)';
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        status = 'notfound';
+        message = 'ไม่พบกล้องในเครื่องนี้';
+      } else {
+        status = 'notfound';
+        message = 'เปิดกล้องไม่ได้: ' + (err && err.message ? err.message : name);
+      }
+      return false;
+    }
+  }
+
+  function stop() {
+    if (stream) {
+      stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      stream = null;
+    }
+    video.srcObject = null;
+    status = 'idle';
+  }
+
+  function isLive() {
+    return status === 'ready' && video.readyState >= 2 && video.videoWidth > 0;
+  }
+
+  return {
+    start, stop, isLive,
+    getStatus: () => status,
+    getMessage: () => message
+  };
+})();
+
+/* ============================================================
+   5) HandTracker — MediaPipe Hand Landmarker
+   หน้าที่: คืน "จุดกึ่งกลางฝ่ามือ" 0–2 จุด (ไม่สนใจท่ามือใด ๆ)
+   ============================================================ */
+const HandTracker = (() => {
+  let landmarker = null;
+  let status = 'idle';   // idle | loading | ready | failed
+  let message = '';
+  let lastVideoTime = -1;
+  let palms = [];        // [{x,y}] จุดฝ่ามือ พิกัดบน canvas (กลับกระจกแล้ว)
+  let hands = [];        // [{palm, points[21]}] ข้อมูลเต็มไว้วาดโครงมือ
+  let handCount = 0;
+
+  // จุดฝ่ามือ = เฉลี่ยของข้อมือ + โคนนิ้วทั้งสี่ (เสถียรกว่าปลายนิ้วมาก)
+  const PALM_IDX = [0, 5, 9, 13, 17];
+
+  // เส้นเชื่อมข้อต่อมือของ MediaPipe (21 จุด) ใช้วาดโครงมือเรืองแสง
+  const CONNECTIONS = [
+    [0,1],[1,2],[2,3],[3,4],            // นิ้วโป้ง
+    [0,5],[5,6],[6,7],[7,8],            // นิ้วชี้
+    [9,10],[10,11],[11,12],             // นิ้วกลาง
+    [13,14],[14,15],[15,16],            // นิ้วนาง
+    [0,17],[17,18],[18,19],[19,20],     // นิ้วก้อย
+    [5,9],[9,13],[13,17]                // ฝ่ามือ
+  ];
+  const TIPS = [4, 8, 12, 16, 20];      // ปลายนิ้วทั้งห้า
+  const GRAB_TIPS = [8, 12, 16, 20];    // ใช้ 4 นิ้ว (ไม่รวมโป้ง) วัดการกำ — โป้งไม่นิ่งพอ
+
+  // วัด "ความกางของมือ": เฉลี่ยระยะปลายนิ้ว 4 นิ้วถึงกลางฝ่ามือ หารด้วยขนาดมือ
+  // (ระยะข้อมือ→โคนนิ้วกลาง) เพื่อให้ค่าคงที่ไม่ว่ามือจะอยู่ใกล้หรือไกลกล้อง
+  // กางนิ้วเต็มที่ ≈ 1.6–2.0 · กำแน่น ≈ 0.6–0.9
+  function handOpenness(pts, palm) {
+    const wrist = pts[0], midMcp = pts[9];
+    const scale = Math.hypot(midMcp.x - wrist.x, midMcp.y - wrist.y);
+    if (scale < 1) return 1.5;   // มือเล็กเกินวัด ถือว่ากาง กันการจับพลาด
+    let sum = 0;
+    for (const t of GRAB_TIPS) sum += Math.hypot(pts[t].x - palm.x, pts[t].y - palm.y);
+    return (sum / GRAB_TIPS.length) / scale;
+  }
+
+  // โหลดจากแหล่งเดียว (local หรือ CDN) — แยกเป็นฟังก์ชันเพื่อให้ลองทีละแหล่งได้
+  async function loadFrom(src) {
+    const vision = await import(src.lib);
+    const fileset = await vision.FilesetResolver.forVisionTasks(src.wasm);
+    const opts = {
+      baseOptions: { modelAssetPath: src.model, delegate: 'GPU' },
+      runningMode: 'VIDEO',
+      numHands: CONFIG.MAX_HANDS,
+      // ตั้งเกณฑ์ต่ำลงเพราะมือเด็กเล็กและอยู่ไกลกล้อง
+      minHandDetectionConfidence: 0.4,
+      minHandPresenceConfidence: 0.4,
+      minTrackingConfidence: 0.4
+    };
+    try {
+      return await vision.HandLandmarker.createFromOptions(fileset, opts);
+    } catch (gpuErr) {
+      // การ์ดจอบางรุ่นใช้ GPU delegate ไม่ได้ → ถอยไปใช้ CPU
+      opts.baseOptions.delegate = 'CPU';
+      return await vision.HandLandmarker.createFromOptions(fileset, opts);
+    }
+  }
+
+  async function load() {
+    if (status === 'ready' || status === 'loading') return status === 'ready';
+    status = 'loading';
+    // ลองทีละแหล่ง: ไฟล์โฮสต์เองก่อน → CDN สำรอง
+    for (const src of CONFIG.MP_SOURCES) {
+      try {
+        landmarker = await loadFrom(src);
+        status = 'ready';
+        message = src.name;   // เก็บไว้ให้หน้าตรวจระบบบอกว่าโหลดจากแหล่งไหน
+        return true;
+      } catch (err) {
+        message = err && err.message ? err.message : 'โหลดโมเดลไม่สำเร็จ';
+        landmarker = null;
+      }
+    }
+    status = 'failed';
+    return false;
+  }
+
+  // เรียกทุกเฟรม: อ่านภาพจากวิดีโอ แล้วอัปเดตตำแหน่งฝ่ามือ
+  function detect() {
+    if (!landmarker || !CameraSystem.isLive()) { palms = []; hands = []; handCount = 0; return; }
+    // ต้องคำนวณกรอบวาดวิดีโอก่อนแปลงพิกัด ไม่งั้นเฟรมแรกจะได้ตำแหน่งผิด
+    Renderer.computeVideoRect();
+    if (video.currentTime === lastVideoTime) return;   // เฟรมเดิม ไม่ต้องตรวจซ้ำ
+    lastVideoTime = video.currentTime;
+    try {
+      const res = landmarker.detectForVideo(video, performance.now());
+      const list = (res && res.landmarks) ? res.landmarks : [];
+      handCount = list.length;
+      hands = list.map(lm => {
+        // แปลงทุกข้อต่อเป็นพิกัดจอ (กลับกระจกแล้ว) เพื่อเอาไปวาดโครงมือ
+        const points = lm.map(k => Renderer.videoToCanvas(k.x, k.y));
+        let sx = 0, sy = 0;
+        for (let i = 0; i < PALM_IDX.length; i++) {
+          sx += points[PALM_IDX[i]].x;
+          sy += points[PALM_IDX[i]].y;
+        }
+        const palm = { x: sx / PALM_IDX.length, y: sy / PALM_IDX.length };
+        return {
+          palm: palm,
+          points: points,
+          openness: handOpenness(points, palm)   // 0 = กำแน่น, สูง = กางนิ้วเต็มที่
+        };
+      });
+      palms = hands.map((h, i) => { h.palm.openness = h.openness; return h.palm; });
+    } catch (e) {
+      palms = []; hands = []; handCount = 0;
+    }
+  }
+
+  function reset() { lastVideoTime = -1; palms = []; hands = []; handCount = 0; }
+
+  return {
+    load, detect, reset,
+    getPalms: () => palms,
+    getHands: () => hands,
+    getConnections: () => CONNECTIONS,
+    getTips: () => TIPS,
+    getHandCount: () => handCount,
+    getStatus: () => status,
+    getMessage: () => message
+  };
+})();
+
+/* ============================================================
+   6) PointerSystem — รวมมือ + เมาส์/สัมผัส ให้ระบบชนใช้ชุดเดียว
+   นี่คือหัวใจของระบบสำรอง: ถ้ากล้องหรือ AI ใช้ไม่ได้ เกมยังเล่นได้ครบ
+   ============================================================ */
+const PointerSystem = (() => {
+  const mouse = { x: 0, y: 0, seen: false, lastMove: -99999 };
+
+  function onMove(e) {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - r.left;
+    mouse.y = e.clientY - r.top;
+    mouse.seen = true;
+    mouse.lastMove = performance.now();
+  }
+
+  canvas.addEventListener('pointermove', onMove, { passive: true });
+  canvas.addEventListener('pointerdown', e => {
+    onMove(e);
+    // แตะ/คลิกตรงฟอง = เลือกทันที ไม่ต้องรอ dwell (เหมาะกับจอสัมผัส)
+    HitSystem.selectAt(mouse.x, mouse.y);
+  }, { passive: true });
+
+  // คืนรายการจุดควบคุมทั้งหมดในเฟรมนี้
+  function getPointers() {
+    const out = [];
+    const palms = HandTracker.getPalms();
+    for (let i = 0; i < palms.length; i++) {
+      out.push({ x: palms[i].x, y: palms[i].y, kind: 'hand',
+                 openness: palms[i].openness !== undefined ? palms[i].openness : 1.5 });
+    }
+    // ใส่เมาส์เมื่อ: ไม่มีมือให้ตรวจเลย หรือผู้ใช้ขยับเมาส์ในช่วง 2 วินาทีที่ผ่านมา
+    const fresh = performance.now() - mouse.lastMove < 2000;
+    if (mouse.seen && (palms.length === 0 || fresh)) {
+      out.push({ x: mouse.x, y: mouse.y, kind: 'mouse' });
+    }
+    return out;
+  }
+
+  return { getPointers, mouse };
+})();
+
+/* ============================================================
+   7) ModeRegistry — ★ จุดที่เพิ่มโหมดใหม่
+   แต่ละโหมดมีหน้าที่เดียว: สร้างโจทย์เลขหนึ่งข้อ
+   makeQuestion(used) ต้องคืน object รูปแบบนี้
+     {
+       answer      : คำตอบ (string ของตัวเลข) ใช้เทียบกับฟองที่จับ
+       key         : กุญแจกันโจทย์ซ้ำ เช่น "3+5" (ต่างจาก answer เพราะโจทย์คนละแบบตอบเท่ากันได้)
+       choices     : [ตัวเลือกทั้งหมด] สลับลำดับมาแล้ว
+       display     : สิ่งที่โชว์บนการ์ดโจทย์ เช่น "3 + 5 = ?"
+       problemText : ข้อความโจทย์ล้วน ๆ ไม่มี "= ?" ใช้บันทึกสรุปให้ครูดู เช่น "3 + 5"
+       displayKind : 'text'
+       displayTh   : ข้อความไทยใต้โจทย์ (ไม่ใช้ในเกมนี้ ใส่ '')
+       promptTitle : หัวการ์ด
+       speakText   : ประโยคไทยที่ให้อ่านออกเสียงเต็ม
+       speakShort  : ประโยคไทยแบบสั้น (ใช้ตอนทวนซ้ำอัตโนมัติ)
+       speakAnswer : ประโยคไทยตอนเฉลย
+     }
+   ============================================================ */
+
+// สร้างชุดตัวเลือก: คำตอบ 1 + ตัวหลอกที่ใกล้เคียง (ให้เด็กต้องคิดจริง ไม่ใช่กดมั่ว) แล้วสลับตำแหน่ง
+function buildChoices(correctAnswer, maxAnswer) {
+  const distractors = new Set();
+  const nearby = [1, -1, 2, -2, 3, -3, 5, -5, 10, -10];
+  for (const offset of nearby) {
+    const d = correctAnswer + offset;
+    if (d >= 0 && d <= maxAnswer && d !== correctAnswer) distractors.add(d);
+    if (distractors.size >= CONFIG.CHOICE_COUNT - 1) break;
+  }
+  while (distractors.size < CONFIG.CHOICE_COUNT - 1) {
+    const d = Math.floor(Math.random() * (maxAnswer + 1));
+    if (d !== correctAnswer) distractors.add(d);
+  }
+  return shuffle(Array.from(distractors).slice(0, CONFIG.CHOICE_COUNT - 1).concat([correctAnswer]).map(String));
+}
+
+// สุ่มโจทย์ที่ยังไม่เคยออกในเกมนี้ (กันซ้ำด้วย key เช่น "3+5")
+function pickUnusedProblem(used, diff, op) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    let a, b, answer;
+    if (op === '+') {
+      a = Math.floor(rand(0, diff.maxNum + 1));
+      b = Math.floor(rand(0, diff.maxNum + 1));
+      answer = a + b;
+      if (answer > diff.maxAnswer) continue;
+    } else {
+      a = Math.floor(rand(0, diff.maxNum + 1));
+      b = Math.floor(rand(0, a + 1)); // ให้ a >= b เสมอ กันคำตอบติดลบ
+      answer = a - b;
+    }
+    const key = a + op + b;
+    if (used.indexOf(key) < 0) return { a, b, op, answer, key };
+  }
+  // สำรอง: หาไม่ได้จริง ๆ ก็สุ่มอีกครั้งโดยไม่เช็กซ้ำ
+  let a = Math.floor(rand(0, diff.maxNum + 1));
+  let b = op === '+' ? Math.floor(rand(0, diff.maxNum + 1)) : Math.floor(rand(0, a + 1));
+  const answer = op === '+' ? a + b : a - b;
+  return { a, b, op, answer, key: a + op + b };
+}
+
+function makeMathQuestion(used, opChoices) {
+  const diff = DIFFICULTY[state.difficulty];
+  const op = pick(opChoices);
+  const p = pickUnusedProblem(used, diff, op);
+  const opWord = p.op === '+' ? 'บวก' : 'ลบ';
+  const display = p.a + ' ' + p.op + ' ' + p.b + ' = ?';
+  const problemText = p.a + ' ' + p.op + ' ' + p.b;
+  return {
+    answer: String(p.answer),
+    key: p.key,
+    choices: buildChoices(p.answer, diff.maxAnswer),
+    display: display,
+    problemText: problemText,
+    displayKind: 'text',
+    displayTh: '',
+    promptTitle: 'คำตอบคือ?',
+    speakText: thaiNumber(p.a) + ' ' + opWord + ' ' + thaiNumber(p.b) + ' เท่ากับเท่าไร',
+    speakShort: thaiNumber(p.a) + ' ' + opWord + ' ' + thaiNumber(p.b),
+    speakAnswer: thaiNumber(p.a) + ' ' + opWord + ' ' + thaiNumber(p.b) + ' เท่ากับ ' + thaiNumber(p.answer)
+  };
+}
+
+const MODES = {
+  addition: {
+    label: '➕ บวก', sub: 'โจทย์บวก', motion: 'float',
+    makeQuestion(used) { return makeMathQuestion(used, ['+']); }
+  },
+  subtraction: {
+    label: '➖ ลบ', sub: 'โจทย์ลบ', motion: 'float',
+    makeQuestion(used) { return makeMathQuestion(used, ['-']); }
+  },
+  mixed: {
+    label: '🔀 ผสม', sub: 'บวกและลบ', motion: 'float',
+    // ระดับ "ง่าย" จำกัดไว้แค่บวก (ดู DIFFICULTY.easy.ops) ผสมจึงสลับบวก-ลบได้จริงตั้งแต่ระดับกลางขึ้นไป
+    makeQuestion(used) { return makeMathQuestion(used, DIFFICULTY[state.difficulty].ops); }
+  }
+};
+
+/* ============================================================
+   8) BubbleSystem — สร้าง / วางตำแหน่ง / เคลื่อนไหว / แตก
+   b.letter เก็บ "ตัวเลขคำตอบ" เป็น string (ใช้ชื่อฟิลด์เดิมจากเกมตัวอักษร)
+   ============================================================ */
+const BubbleSystem = (() => {
+
+  // พื้นที่วางฟอง: เว้นด้านบนให้ HUD และเว้นด้านล่างให้แถบคำแนะนำ
+  function playArea() {
+    const W = Renderer.width(), H = Renderer.height();
+    return { x: W * 0.05, y: H * 0.30, w: W * 0.90, h: H * 0.50 };
+  }
+
+  function bubbleRadius() {
+    const W = Renderer.width(), H = Renderer.height();
+    const a = playArea();
+    const cols = (W / H >= 1.2) ? 4 : 2;
+    // ใหญ่พอให้เด็กชนง่าย แต่ไม่ทับกัน
+    let r = Math.min(W, H) * 0.115;
+    r = Math.min(r, a.w / (cols * 2.35));
+    return clamp(r, 38, 110);
+  }
+
+  // สร้างฟองใหม่ทั้งชุด — สุ่มตำแหน่งใหม่ทุกข้อตามข้อกำหนด
+  function build(choices, answer, motion) {
+    const W = Renderer.width(), H = Renderer.height();
+    const wide = (W / H >= 1.2);
+    const cols = wide ? 4 : 2;
+    const rows = wide ? 1 : 2;
+    const lanes = shuffle(choices.map((_, i) => i));   // สลับช่องเพื่อไม่ให้เดาตำแหน่งได้
+    const colors = shuffle(CANDY);
+
+    state.bubbles = choices.map((letter, i) => {
+      const slot = lanes[i];
+      const col = slot % cols;
+      const row = Math.floor(slot / cols);
+      let hx, hy;
+
+      if (motion === 'fall') {
+        // โหมดฝน: แบ่งเป็นเลนตามแนวนอน กันฟองทับกันตอนตกลงมา
+        hx = clamp((slot + 0.5 + rand(-0.22, 0.22)) / choices.length, 0.06, 0.94);
+        hy = 0;
+      } else {
+        hx = clamp((col + 0.5 + rand(-0.2, 0.2)) / cols, 0.08, 0.92);
+        hy = (rows === 1)
+          ? rand(0.22, 0.78)                                    // จอกว้าง: สุ่มความสูงอิสระ
+          : clamp((row + 0.5 + rand(-0.18, 0.18)) / rows, 0.14, 0.86);
+      }
+
+      return {
+        letter: letter,
+        correct: letter === answer,
+        hx: hx, hy: hy,
+        x: 0, y: 0, r: 0,
+        phase: rand(0, Math.PI * 2),
+        color: colors[i % colors.length],
+        motion: motion,
+        fallPos: -0.18 - i * 0.3,          // เริ่มเหนือจอ เหลื่อมกันเป็นชั้น
+        fallSpeed: rand(0.15, 0.21),
+        popState: 'idle',                  // 'idle' | 'popping' | 'gone'
+        pop: 0,
+        shake: 0,
+        dwell: 0,
+        lockUntilLeave: false,             // ตอบผิดแล้วต้องเอามือออกก่อนจึงลองใหม่ได้
+        reveal: 0                          // >0 = กำลังถูกเฉลย
+      };
+    });
+  }
+
+  function update(dt) {
+    const a = playArea();
+    const H = Renderer.height();
+    const r = bubbleRadius();
+
+    for (const b of state.bubbles) {
+      b.r = r;
+
+      if (b.motion === 'fall') {
+        b.fallPos += b.fallSpeed * dt;
+        if (b.fallPos > 1.25) {
+          // ตกพ้นจอแล้ว วนกลับขึ้นไปใหม่ (เด็กยังมีโอกาสตอบจนหมดเวลา)
+          b.fallPos = -0.2;
+          b.hx = clamp(b.hx + rand(-0.06, 0.06), 0.06, 0.94);
+        }
+        b.x = a.x + b.hx * a.w;
+        b.y = -r + b.fallPos * (H + 2 * r);
+      } else {
+        // ลอยขึ้นลงเบา ๆ ให้ดูมีชีวิต แต่ไม่แกว่งมากจนชนยาก
+        b.x = a.x + b.hx * a.w + Math.sin(state.time * 0.6 + b.phase) * r * 0.09;
+        b.y = a.y + b.hy * a.h + Math.sin(state.time * 0.9 + b.phase * 1.7) * r * 0.12;
+      }
+
+      // เพิ่มแรงสั่นตอนตอบผิด
+      if (b.shake > 0) {
+        b.shake = Math.max(0, b.shake - dt * 1.8);
+        b.x += Math.sin(state.time * 42 + b.phase) * b.shake * r * 0.28;
+      }
+
+      if (b.popState === 'popping') {
+        b.pop += dt * 2.6;
+        if (b.pop >= 1) { b.pop = 1; b.popState = 'gone'; }
+      }
+      if (b.reveal > 0) b.reveal += dt;
+    }
+  }
+
+  function popBubble(b) {
+    b.popState = 'popping';
+    b.pop = 0;
+    ParticleSystem.burst(b.x, b.y, b.r, b.color);
+  }
+
+  return { build, update, popBubble, playArea, bubbleRadius };
+})();
+
+/* ============================================================
+   BubbleLabelSystem — DOM overlay สำหรับตัวเลขในฟอง
+   ============================================================ */
+const BubbleLabelSystem = (() => {
+  const container = document.getElementById('zoneOverlay');
+  const nodes = [];
+
+  function makeNode() {
+    const el = document.createElement('div');
+    el.className = 'zone-label bubble-label';
+    const glyph = document.createElement('div'); glyph.className = 'zl-glyph';
+    el.appendChild(glyph);
+    container.appendChild(el);
+    return { el, glyph };
+  }
+  function ensure(count) {
+    while (nodes.length < count) nodes.push(makeNode());
+    while (nodes.length > count) nodes.pop().el.remove();
+  }
+  function show(on) { container.classList.toggle('playing', !!on); }
+
+  function sync() {
+    const bubbles = state.bubbles || [];
+    ensure(bubbles.length);
+    for (let i = 0; i < bubbles.length; i++) {
+      const b = bubbles[i];
+      const n = nodes[i];
+      const visible = b.popState !== 'gone';
+      const r = b.r;
+      // ปรับขนาดตัวเลขตามจำนวนหลัก (1 หลักใหญ่สุด, 2-3 หลักย่อ)
+      const digits = String(b.letter).length;
+      const fontScale = digits >= 3 ? 0.66 : (digits === 2 ? 0.86 : 1.08);
+      const glyphPx = Math.round(r * fontScale);
+      let alpha = 1;
+      let scale = 1;
+      if (b.popState === 'popping') {
+        const t = clamp(b.pop, 0, 1);
+        scale = 1 + t * 0.6;
+        alpha = 1 - t;
+      }
+      const s = n.el.style;
+      s.left = (b.x - r) + 'px';
+      s.top  = (b.y - r) + 'px';
+      s.width = (r * 2) + 'px';
+      s.height = (r * 2) + 'px';
+      s.transformOrigin = '50% 50%';
+      s.transform = 'scale(' + scale + ')';
+      s.opacity = visible ? String(alpha) : '0';
+      s.setProperty('--glyph-size', glyphPx + 'px');
+      s.setProperty('--letter-color', b.color && b.color.ink ? b.color.ink : 'var(--ink)');
+      s.setProperty('--stroke-w', Math.max(3, Math.round(glyphPx * 0.12)) + 'px');
+
+      if (n.glyph.textContent !== String(b.letter)) n.glyph.textContent = String(b.letter);
+    }
+  }
+
+  function clear() { ensure(0); }
+
+  return { sync, show, clear };
+})();
+
+/* ============================================================
+   ระบบอนุภาค — ดาวและประกายตอนฟองแตก
+   ============================================================ */
+const ParticleSystem = (() => {
+  function burst(x, y, r, color) {
+    // เศษฟอง
+    for (let i = 0; i < 26; i++) {
+      const ang = rand(0, Math.PI * 2);
+      const spd = rand(r * 1.6, r * 5.2);
+      state.particles.push({
+        type: 'dot', x: x, y: y,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        life: 0, max: rand(0.5, 0.95),
+        size: rand(r * 0.06, r * 0.19),
+        color: i % 2 ? color.mid : color.light,
+        rot: 0, vrot: 0
+      });
+    }
+    // ดาว
+    for (let i = 0; i < 9; i++) {
+      const ang = rand(-Math.PI, 0);
+      const spd = rand(r * 2.2, r * 4.6);
+      state.particles.push({
+        type: 'star', x: x, y: y,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        life: 0, max: rand(0.7, 1.25),
+        size: rand(r * 0.16, r * 0.3),
+        color: pick(['#ffe08a', '#fff6cf', '#ffc63d', '#ffffff']),
+        rot: rand(0, Math.PI * 2), vrot: rand(-7, 7)
+      });
+    }
+  }
+
+  function update(dt) {
+    const g = Renderer.height() * 0.9;   // แรงโน้มถ่วง
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life += dt;
+      if (p.life >= p.max) { state.particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += g * dt;
+      p.vx *= 0.985;
+      p.rot += p.vrot * dt;
+    }
+  }
+
+  function clear() { state.particles.length = 0; }
+
+  return { burst, update, clear };
+})();
+
+/* ============================================================
+   9) HitSystem — ตรวจชน + นับเวลาแตะค้าง (dwell)
+   ============================================================ */
+const HitSystem = (() => {
+
+  function bubbleAt(x, y) {
+    for (const b of state.bubbles) {
+      if (b.popState !== 'idle') continue;
+      const dx = x - b.x, dy = y - b.y;
+      if (dx * dx + dy * dy <= b.r * b.r) return b;
+    }
+    return null;
+  }
+
+  // เรียกทุกเฟรม
+  function update(dt, pointers) {
+    // lockT = ความคืบหน้าการเลือกของ pointer นั้น (0–1) ใช้วาดวงเล็ง
+    for (const p of pointers) p.lockT = 0;
+
+    // ★ ประตูกันการนับซ้ำ: ตัดสินได้เฉพาะตอนรอบยัง active และไม่ได้พัก
+    if (state.roundState !== 'active' || state.paused) {
+      for (const b of state.bubbles) { b.dwell = 0; }
+      return;
+    }
+
+    // ใช้เฉพาะ "มือ" ในการตัดสิน — เมาส์/จอสัมผัสใช้การคลิก/แตะแทน (ดู selectAt)
+    const handPointers = pointers.filter(p => p.kind === 'hand');
+    if (handPointers.length === 0) {
+      // ไม่เห็นมือเลย = ปลดทุกสถานะ ให้เริ่มจับใหม่ได้
+      for (const b of state.bubbles) { b.dwell = 0; b.armed = false; b.lockUntilLeave = false; }
+      return;
+    }
+
+    if (state.control === 'grab') updateGrab(dt, handPointers);
+    else                          updateDwell(dt, handPointers);
+  }
+
+  // ---- โหมดแตะค้าง (dwell): เอาฝ่ามือแตะฟองค้างไว้ ----
+  function updateDwell(dt, pointers) {
+    for (const b of state.bubbles) {
+      if (b.popState !== 'idle') { b.dwell = 0; continue; }
+      let inside = null;
+      for (const p of pointers) {
+        const dx = p.x - b.x, dy = p.y - b.y;
+        if (dx * dx + dy * dy <= b.r * b.r) { inside = p; break; }
+      }
+      if (!inside) { b.dwell = 0; b.lockUntilLeave = false; continue; }
+      if (b.lockUntilLeave) { b.dwell = 0; continue; }
+
+      b.dwell += dt;
+      inside.lockT = Math.max(inside.lockT || 0, clamp(b.dwell / CONFIG.DWELL_TIME, 0, 1));
+      if (b.dwell >= CONFIG.DWELL_TIME) {
+        b.dwell = 0;
+        RoundSystem.answer(b);
+        return;
+      }
+    }
+  }
+
+  // ---- โหมดกำมือจับ (grab): กางนิ้วเหนือฟองก่อน แล้วกำมือเพื่อจับ ----
+  // ปรับค่าเองตามมือแต่ละคน: จำ "จุดที่มือกางสุด" (b.openMax) แล้วนับว่ากำ
+  // เมื่อมือหุบลงจากจุดนั้นมากพอ — ใช้ได้กับมือทุกขนาดและทุกระยะกล้อง
+  // มีตัวสำรอง: ถ้าอ่านการกำไม่ได้ วางมือนิ่งบนฟองนานพอก็นับ (เด็กจะไม่ติดค้าง)
+  function updateGrab(dt, pointers) {
+    for (const b of state.bubbles) {
+      if (b.popState !== 'idle') { b.armed = false; b.openMax = 0; b.dwell = 0; continue; }
+
+      let inside = null;
+      for (const p of pointers) {
+        const dx = p.x - b.x, dy = p.y - b.y;
+        if (dx * dx + dy * dy <= b.r * b.r) { inside = p; break; }
+      }
+
+      if (!inside) {
+        b.armed = false; b.openMax = 0; b.dwell = 0; b.lockUntilLeave = false;
+        continue;
+      }
+      if (b.lockUntilLeave) { b.dwell = 0; continue; }   // เพิ่งจับผิด รอให้มือออกก่อน
+
+      const open = inside.openness;
+
+      // arm เมื่อมือกางถึงเกณฑ์ พร้อมจำค่ากางสูงสุดที่เห็น
+      if (open >= CONFIG.OPEN_ARM) {
+        b.armed = true;
+        if (!b.openMax || open > b.openMax) b.openMax = open;
+      }
+
+      if (!b.armed) { b.dwell = 0; continue; }   // ยังไม่กางเหนือฟอง → ยังไม่จับตา
+
+      // หลัง arm แล้ว: จับได้ 2 ทาง (ทางใดก่อนก็ได้)
+      //   1) กำ  = หุบมือลงจากจุดกางสุดครบเกณฑ์
+      //   2) นิ่ง = ค้างมือบนฟองนานพอ (สำรองไว้เผื่อระบบกำอ่านไม่ได้ เด็กจะไม่ติด)
+      b.dwell += dt;
+      const grabT  = clamp((b.openMax - open) / CONFIG.GRAB_DROP, 0, 1);
+      const dwellT = clamp(b.dwell / CONFIG.GRAB_BACKUP_DWELL, 0, 1);
+      inside.lockT = Math.max(inside.lockT || 0, grabT, dwellT);
+
+      if ((grabT >= 1 && open <= CONFIG.GRAB_CEIL) || dwellT >= 1) {
+        b.armed = false; b.openMax = 0; b.dwell = 0;
+        RoundSystem.answer(b);
+        return;
+      }
+    }
+  }
+
+  // คลิก/แตะ = เลือกทันที
+  function selectAt(x, y) {
+    if (state.screen !== 'playing' || state.roundState !== 'active') return;
+    const b = bubbleAt(x, y);
+    if (b && !b.lockUntilLeave) RoundSystem.answer(b);
+  }
+
+  return { update, selectAt, bubbleAt };
+})();
+
+/* ============================================================
+   10) RoundSystem — คุมรอบ เวลา และการตัดสิน
+   ============================================================ */
+const RoundSystem = (() => {
+
+  const isTeam = () => state.teams.length > 1;
+
+  function resetGame() {
+    cancelAdvance();
+    state.round = 0;
+    state.score = 0;
+    state.firstTry = 0;
+    state.missedProblems = [];
+    state.activeTeam = 0;
+    state.teamRoundsDone = 0;
+    for (const t of state.teams) { t.score = 0; t.firstTry = 0; t.time = 0; t.done = false; }
+    state.sessionLeft = state.sessionTime;
+    state.paused = false;
+    state.targetsUsed = [];
+    state.question = null;
+    state.bubbles = [];
+    state.roundState = 'idle';
+    ParticleSystem.clear();
+    UI.hideToast();
+  }
+
+  // เริ่มเกม: โหมดทีมขึ้นจอ "เตรียมทีม" ก่อน (รอครูกด) · เดี่ยวเริ่มเล่นทันที
+  function begin() {
+    resetGame();
+    if (isTeam()) UI.showReadyScreen();
+    else beginTurn();
+  }
+
+  // เริ่ม "ตา" ของทีมปัจจุบัน (หรือเกมเดี่ยว)
+  function beginTurn() {
+    cancelAdvance();
+    state.teamRoundsDone = 0;
+    state.round = 0;
+    state.targetsUsed = [];
+    state.sessionLeft = state.sessionTime;   // โหมดเวลา = เวลาต่อทีม
+    const t = state.teams[state.activeTeam];
+    if (t) t.time = 0;
+    UI.showPlayScreen();
+    startRound();
+  }
+
+  // จบตาของทีมปัจจุบัน → ทีมถัดไปเตรียมตัว หรือจบเกมถ้าครบทุกทีม
+  function endTurn() {
+    cancelAdvance();
+    AudioSystem.stopSpeak();
+    state.roundState = 'idle';
+    const t = state.teams[state.activeTeam];
+    if (t) t.done = true;
+    if (isTeam() && state.activeTeam < state.teams.length - 1) {
+      state.activeTeam += 1;
+      state.bubbles = [];
+      ParticleSystem.clear();
+      UI.hideToast();
+      UI.showReadyScreen();
+    } else {
+      finish();
+    }
+  }
+
+  function startRound() {
+    cancelAdvance();
+    state.wrongThisRound = false;
+    state.autoRepeated = false;
+    state.timeLeft = state.roundTime;
+
+    // โหมดจับเวลา: เล่นได้ไม่จำกัดข้อ จึงต้องรีเซ็ตรายการกันซ้ำเมื่อใกล้หมดโจทย์ที่จำได้
+    if (state.sessionMode === 'time' && state.targetsUsed.length >= 18) {
+      state.targetsUsed = state.targetsUsed.slice(-4);
+    }
+
+    const mode = MODES[state.mode];
+    // สร้างโจทย์ โดยส่งรายการที่ออกแล้วไปกันซ้ำ
+    state.question = mode.makeQuestion(state.targetsUsed);
+    state.targetsUsed.push(state.question.key);
+
+    BubbleSystem.build(state.question.choices, state.question.answer, mode.motion);
+    UI.hideToast();
+    state.roundState = 'active';
+    UI.refreshPrompt();
+    speakPrompt();
+  }
+
+  function speakPrompt() {
+    if (state.question) AudioSystem.speak(state.question.speakText);
+  }
+
+  // บันทึกโจทย์ที่เด็กพลาด (ให้ครูดูว่าต้องเน้นเรื่องไหน) — ครั้งเดียวต่อข้อ
+  function recordMiss() {
+    if (!state.wrongThisRound && state.question) {
+      state.missedProblems.push(state.question.problemText || state.question.display);
+    }
+  }
+
+  // จุดตัดสินเดียวของเกม
+  function answer(bubble) {
+    if (state.roundState !== 'active') return;   // กันการนับซ้ำระหว่างฟองแตก/เปลี่ยนข้อ
+    if (!bubble || bubble.popState !== 'idle') return;
+
+    if (bubble.correct) {
+      state.roundState = 'resolving';
+      BubbleSystem.popBubble(bubble);
+      state.score += 1;
+      const team = state.teams[state.activeTeam];
+      if (team) team.score += 1;
+      if (!state.wrongThisRound) {
+        state.firstTry += 1;
+        if (team) team.firstTry += 1;
+      }
+      AudioSystem.pop();
+      AudioSystem.correct();
+      const praise = pick(PRAISE);
+      UI.showToast(praise, 'good', 'เยี่ยมมาก!');
+      AudioSystem.speak(praise, { rate: 0.95, pitch: 1.3 });
+      scheduleAdvance(CONFIG.CORRECT_DELAY);
+    } else {
+      // ตอบผิด: ไม่หักคะแนน ไม่จบรอบ ให้ลองใหม่จนหมดเวลา
+      recordMiss();
+      state.wrongThisRound = true;
+      bubble.shake = 1;
+      bubble.lockUntilLeave = true;   // ต้องเอามือออกก่อน กันเสียงผิด/จับซ้ำรัว ๆ
+      bubble.armed = false;
+      bubble.dwell = 0;
+      AudioSystem.wrong();
+      UI.showToast('ลองใหม่!', 'bad', 'ลองอีกครั้งนะ');
+      AudioSystem.speakWrongThrottled('ลองใหม่นะ');
+    }
+  }
+
+  function timeUp() {
+    if (state.roundState !== 'active') return;
+    recordMiss();
+    state.roundState = 'resolving';
+    const ans = state.bubbles.find(b => b.correct);
+    if (ans) ans.reveal = 0.001;    // ให้ Renderer วาดวงแหวนเฉลย
+    AudioSystem.wrong();
+    UI.showToast(state.question.answer, 'reveal', 'คำตอบคือตัวนี้');
+    AudioSystem.speak(state.question.speakAnswer);
+    scheduleAdvance(CONFIG.TIMEOUT_DELAY);
+  }
+
+  // ★ กันการเปลี่ยนข้อซ้อน: ถ้ามีคิวอยู่แล้วจะไม่ตั้งใหม่
+  function scheduleAdvance(ms) {
+    if (state.advanceTimer !== null) return;
+    state.advanceTimer = setTimeout(() => {
+      state.advanceTimer = null;
+      next();
+    }, ms);
+  }
+
+  function cancelAdvance() {
+    if (state.advanceTimer !== null) {
+      clearTimeout(state.advanceTimer);
+      state.advanceTimer = null;
+    }
+  }
+
+  function next() {
+    state.round += 1;
+    state.teamRoundsDone += 1;
+    // โหมดจำนวนข้อ: จบตาเมื่อทีม (หรือผู้เล่นเดี่ยว) เล่นครบจำนวนข้อที่กำหนด
+    if (state.sessionMode === 'rounds' && state.teamRoundsDone >= state.totalRounds) {
+      endTurn(); return;
+    }
+    // โหมดเวลา: เล่นต่อไปเรื่อย ๆ ตาจบด้วยตัวจับเวลาใน update()
+    startRound();
+  }
+
+  // อันดับทีม: โหมดเวลา = แต้มมากชนะ · โหมดจำนวนข้อ = แต้มมากก่อน เท่ากันใช้เวลาน้อยชนะ
+  function rankedTeams() {
+    return state.teams.slice().sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (state.sessionMode === 'rounds') return a.time - b.time;  // เร็วกว่าชนะ
+      return 0;
+    });
+  }
+
+  const TIE_EPS = 0.15;   // เวลาต่างกันไม่ถึง 0.15 วิ ถือว่าเท่ากัน (โหมดจำนวนข้อ)
+
+  // ทีมที่ได้ที่ 1 ร่วมกัน — ถ้ามากกว่า 1 ทีม แปลว่า "เสมอ"
+  function firstPlaceTeams() {
+    const r = rankedTeams();
+    if (!r.length) return [];
+    const win = [r[0]];
+    for (let i = 1; i < r.length; i++) {
+      if (r[i].score !== r[0].score) break;                     // แต้มต่างกัน = ไม่เสมอ
+      if (state.sessionMode === 'rounds' &&
+          Math.abs(r[i].time - r[0].time) >= TIE_EPS) break;    // เวลาต่างกันชัด = ไม่เสมอ
+      win.push(r[i]);
+    }
+    return win;
+  }
+
+  function finish() {
+    cancelAdvance();
+    state.roundState = 'idle';
+    state.screen = 'result';
+    AudioSystem.finish();
+    UI.showEndScreen();
+    setTimeout(() => {
+      if (isTeam()) {
+        const win = firstPlaceTeams();
+        if (win.length > 1) AudioSystem.speak('เสมอกัน!');
+        else AudioSystem.speak('ทีมที่ชนะคือทีม ' + win[0].name + ' ได้ ' + win[0].score + ' คะแนน');
+      } else {
+        AudioSystem.speak('ได้คะแนน ' + state.score + ' คะแนน');
+      }
+    }, 1400);
+  }
+
+  function update(dt) {
+    if (state.paused || state.roundState === 'idle') return;
+
+    // โหมดเวลา: นับถอยหลัง "เวลาต่อทีม" (เดินต่อแม้ระหว่างเฉลย ให้รู้สึกต่อเนื่อง)
+    if (state.sessionMode === 'time') {
+      state.sessionLeft -= dt;
+      if (state.sessionLeft <= 0) {
+        state.sessionLeft = 0;
+        endTurn();
+        return;
+      }
+    }
+
+    // โหมดจำนวนข้อ (แข่งทีม): จับเวลาที่ทีมใช้ นับเฉพาะตอนกำลังเล่นจริง
+    if (state.sessionMode === 'rounds' && state.roundState === 'active') {
+      const t = state.teams[state.activeTeam];
+      if (t) t.time += dt;
+    }
+
+    if (state.roundState !== 'active') return;
+    state.timeLeft -= dt;
+
+    // ทวนโจทย์ซ้ำอัตโนมัติหนึ่งครั้งกลางข้อ ถ้ายังไม่มีใครตอบ
+    // เด็กมักพลาดการฟังรอบแรกเพราะกำลังจัดท่าทางหรือหันไปหาเพื่อนอยู่
+    if (!state.autoRepeated &&
+        state.timeLeft <= state.roundTime * (1 - CONFIG.AUTO_REPEAT_AT)) {
+      state.autoRepeated = true;
+      if (state.question && state.question.speakShort) {
+        AudioSystem.speak(state.question.speakShort, { rate: state.speechRate * 0.9 });
+      }
+    }
+
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      timeUp();
+    }
+  }
+
+  return { resetGame, begin, beginTurn, startRound, answer, update, next,
+           endTurn, rankedTeams, firstPlaceTeams, speakPrompt, cancelAdvance };
+})();
+
+/* ============================================================
+   11) ScoreSystem — คะแนน ดาว ข้อความให้กำลังใจ
+   ============================================================ */
+const ScoreSystem = (() => {
+  // ให้ดาวตามสัดส่วน เพราะจำนวนข้อรวมปรับได้แล้ว (และโหมดจับเวลาไม่คงที่)
+  function stars(score, total) {
+    const r = total > 0 ? score / total : 0;
+    if (r >= 0.9) return 3;
+    if (r >= 0.6) return 2;
+    return 1;
+  }
+  function message(score, total) {
+    const n = stars(score, total);
+    if (n === 3) return 'สุดยอด! เป็นเซียนคณิตศาสตร์เลย!';
+    if (n === 2) return 'เก่งมาก! ฝึกต่ออีกนิดนะ!';
+    return 'พยายามได้ดี! ลองเล่นอีกครั้งนะ';
+  }
+  return { stars, message };
+})();
+
+/* ============================================================
+   12) Renderer — วาดทุกอย่างลง canvas
+   สำคัญ: วาดวิดีโอลง canvas เอง แล้วใช้สูตรกลับกระจกชุดเดียวกัน
+   ทั้งกับภาพและกับพิกัดมือ จุดชนจึงตรงกับที่เด็กเห็นเสมอ
+   ============================================================ */
+const Renderer = (() => {
+  let W = 0, H = 0, dpr = 1;
+  let vRect = { dx: 0, dy: 0, dw: 0, dh: 0 };
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);   // จำกัดไว้ที่ 2 เพื่อประสิทธิภาพ
+    canvas.width  = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width  = W + 'px';
+    canvas.style.height = H + 'px';
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  resize();
+
+  // คำนวณกรอบวาดวิดีโอแบบ cover (เต็มจอ ไม่บิดสัดส่วน)
+  function computeVideoRect() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) { vRect = { dx: 0, dy: 0, dw: W, dh: H }; return vRect; }
+    const scale = Math.max(W / vw, H / vh);
+    const dw = vw * scale, dh = vh * scale;
+    vRect = { dx: (W - dw) / 2, dy: (H - dh) / 2, dw: dw, dh: dh };
+    return vRect;
+  }
+
+  // แปลงพิกัดปกติของ MediaPipe (0..1 บนภาพจริง) -> พิกัด canvas ที่กลับกระจกแล้ว
+  function videoToCanvas(nx, ny) {
+    const r = vRect;
+    return {
+      x: W - (r.dx + nx * r.dw),   // ★ กลับด้านซ้าย-ขวา ให้ตรงกับภาพกระจก
+      y: r.dy + ny * r.dh
+    };
+  }
+
+  /* ---------- พื้นหลังเมื่อไม่มีภาพกล้อง ---------- */
+  function drawCandyBackground() {
+    const g = ctx2d.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0.00, '#d4f5e8');
+    g.addColorStop(0.45, '#e0f7ef');
+    g.addColorStop(1.00, '#eafff5');
+    ctx2d.fillStyle = g;
+    ctx2d.fillRect(0, 0, W, H);
+
+    // วงกลมพาสเทลลอยเบา ๆ
+    const blobs = [
+      { x: 0.15, y: 0.22, r: 0.16, c: 'rgba(255,255,255,.45)' },
+      { x: 0.82, y: 0.30, r: 0.12, c: 'rgba(143,224,208,.40)' },
+      { x: 0.28, y: 0.78, r: 0.14, c: 'rgba(157,240,160,.40)' },
+      { x: 0.70, y: 0.80, r: 0.10, c: 'rgba(163,184,255,.35)' }
+    ];
+    const m = Math.min(W, H);
+    for (let i = 0; i < blobs.length; i++) {
+      const b = blobs[i];
+      ctx2d.beginPath();
+      ctx2d.arc(
+        b.x * W + Math.sin(state.time * 0.4 + i) * m * 0.02,
+        b.y * H + Math.cos(state.time * 0.35 + i) * m * 0.02,
+        b.r * m, 0, Math.PI * 2
+      );
+      ctx2d.fillStyle = b.c;
+      ctx2d.fill();
+    }
+  }
+
+  /* ---------- ภาพกล้องแบบกระจก ---------- */
+  function drawVideoMirrored() {
+    const r = computeVideoRect();
+    ctx2d.save();
+    ctx2d.translate(W, 0);
+    ctx2d.scale(-1, 1);   // ★ กลับกระจก (dx สมมาตรอยู่แล้วจึงวาดที่ dx ได้เลย)
+    try { ctx2d.drawImage(video, r.dx, r.dy, r.dw, r.dh); } catch (e) {}
+    ctx2d.restore();
+
+    // ม่านขาวบาง ๆ ให้ฟองและตัวเลขเด่นขึ้น แต่ยังเห็นเด็กชัด
+    ctx2d.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx2d.fillRect(0, 0, W, H);
+  }
+
+  /* ---------- ฟองตัวเลข ---------- */
+  function drawBubble(b) {
+    if (b.popState === 'gone') return;
+
+    let r = b.r;
+    let alpha = 1;
+
+    if (b.popState === 'popping') {
+      // ขยายออกแล้วจางหาย
+      r = b.r * (1 + b.pop * 0.75);
+      alpha = 1 - b.pop;
+    }
+    // เต้นเบา ๆ ตอนถูกแตะค้าง เพื่อบอกเด็กว่า "ระบบเห็นแล้วนะ"
+    const dwellT = clamp(b.dwell / CONFIG.DWELL_TIME, 0, 1);
+    r *= 1 + dwellT * 0.06;
+
+    // วงแหวนเฉลยตอนหมดเวลา
+    if (b.reveal > 0) {
+      const pulse = 1 + Math.sin(b.reveal * 9) * 0.06;
+      r *= pulse;
+    }
+
+    ctx2d.save();
+    ctx2d.globalAlpha = alpha;
+
+    // เงานุ่มใต้ฟอง
+    ctx2d.beginPath();
+    ctx2d.ellipse(b.x, b.y + r * 0.92, r * 0.72, r * 0.2, 0, 0, Math.PI * 2);
+    ctx2d.fillStyle = 'rgba(90,60,120,.16)';
+    ctx2d.fill();
+
+    // ตัวฟอง: gradient เฉียงให้ดูเป็นทรงกลมมันวาว
+    const g = ctx2d.createRadialGradient(
+      b.x - r * 0.32, b.y - r * 0.38, r * 0.12,
+      b.x, b.y, r
+    );
+    g.addColorStop(0.00, '#ffffff');
+    g.addColorStop(0.22, b.color.light);
+    g.addColorStop(0.68, b.color.mid);
+    g.addColorStop(1.00, b.color.dark);
+
+    ctx2d.beginPath();
+    ctx2d.arc(b.x, b.y, r, 0, Math.PI * 2);
+    ctx2d.fillStyle = g;
+    ctx2d.fill();
+
+    // ขอบขาวหนา ช่วยให้ฟองแยกออกจากภาพกล้องชัดเจน
+    ctx2d.lineWidth = Math.max(3, r * 0.09);
+    ctx2d.strokeStyle = 'rgba(255,255,255,.95)';
+    ctx2d.stroke();
+
+    // แสงสะท้อนบนซ้าย
+    ctx2d.beginPath();
+    ctx2d.ellipse(b.x - r * 0.34, b.y - r * 0.42, r * 0.26, r * 0.17, -0.6, 0, Math.PI * 2);
+    ctx2d.fillStyle = 'rgba(255,255,255,.75)';
+    ctx2d.fill();
+
+    // ตัวเลขวาดผ่าน DOM overlay (BubbleLabelSystem) ไม่ใช่ canvas
+
+    // วงแหวนความคืบหน้าตอนแตะค้าง
+    if (dwellT > 0.04 && b.popState === 'idle') {
+      ctx2d.beginPath();
+      ctx2d.arc(b.x, b.y, r * 1.14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dwellT);
+      ctx2d.lineWidth = Math.max(5, r * 0.13);
+      ctx2d.strokeStyle = 'rgba(79,216,168,.95)';
+      ctx2d.lineCap = 'round';
+      ctx2d.stroke();
+    }
+
+    // วงแหวนเฉลย
+    if (b.reveal > 0) {
+      ctx2d.beginPath();
+      ctx2d.arc(b.x, b.y, r * 1.2, 0, Math.PI * 2);
+      ctx2d.lineWidth = Math.max(5, r * 0.11);
+      ctx2d.strokeStyle = 'rgba(155,109,255,.95)';
+      ctx2d.setLineDash([r * 0.3, r * 0.2]);
+      ctx2d.stroke();
+      ctx2d.setLineDash([]);
+    }
+
+    ctx2d.restore();
+  }
+
+  /* ---------- อนุภาค ---------- */
+  function drawStar(x, y, size, rot) {
+    ctx2d.save();
+    ctx2d.translate(x, y);
+    ctx2d.rotate(rot);
+    ctx2d.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a1 = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      const a2 = a1 + Math.PI / 5;
+      ctx2d.lineTo(Math.cos(a1) * size, Math.sin(a1) * size);
+      ctx2d.lineTo(Math.cos(a2) * size * 0.45, Math.sin(a2) * size * 0.45);
+    }
+    ctx2d.closePath();
+    ctx2d.fill();
+    ctx2d.restore();
+  }
+
+  function drawParticles() {
+    for (const p of state.particles) {
+      const t = p.life / p.max;
+      ctx2d.save();
+      ctx2d.globalAlpha = clamp(1 - t * t, 0, 1);
+      ctx2d.fillStyle = p.color;
+      if (p.type === 'star') {
+        drawStar(p.x, p.y, p.size, p.rot);
+      } else {
+        ctx2d.beginPath();
+        ctx2d.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      ctx2d.restore();
+    }
+  }
+
+  /* =========================================================
+     ระบบเคอร์เซอร์มือแบบ HUD เทคโนโลยี
+     ประกอบด้วย 3 ชั้น: โครงมือเรืองแสง → เส้นทางการเคลื่อนไหว → วงเล็งเป้า
+     ========================================================= */
+
+  // สีหลักของ HUD — ฟ้าเทอร์คอยซ์ (เข้ากับธีมมิ้นต์) และเปลี่ยนเป็นทองเมื่อล็อกเป้า
+  const HUD_CYAN = '64,224,208';
+  const HUD_GOLD = '255,198,61';
+
+  // ผสมสีฟ้า -> ทอง ตามความคืบหน้าการล็อกเป้า
+  function hudColor(lockT, alpha) {
+    const c = HUD_CYAN.split(',').map(Number);
+    const g = HUD_GOLD.split(',').map(Number);
+    const r = Math.round(c[0] + (g[0] - c[0]) * lockT);
+    const gg = Math.round(c[1] + (g[1] - c[1]) * lockT);
+    const b = Math.round(c[2] + (g[2] - c[2]) * lockT);
+    return 'rgba(' + r + ',' + gg + ',' + b + ',' + alpha + ')';
+  }
+
+  const trails = [[], []];   // เส้นทางฝ่ามือย้อนหลังของแต่ละมือ
+
+  /* ---------- ชั้นที่ 1: โครงมือเรืองแสง 21 ข้อต่อ ---------- */
+
+  // แผงฝ่ามือ + เส้นสแกนกวาด (ให้ความรู้สึกว่าระบบกำลัง "อ่าน" มืออยู่)
+  function drawPalmMesh(pts, m) {
+    const quad = [0, 5, 9, 13, 17].map(i => pts[i]);
+    if (quad.some(p => !p)) return;
+
+    let minY = Infinity, maxY = -Infinity, cx = 0, cy = 0;
+    for (const p of quad) {
+      minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+      cx += p.x; cy += p.y;
+    }
+    cx /= quad.length; cy /= quad.length;
+
+    ctx2d.save();
+    ctx2d.beginPath();
+    ctx2d.moveTo(quad[0].x, quad[0].y);
+    for (let i = 1; i < quad.length; i++) ctx2d.lineTo(quad[i].x, quad[i].y);
+    ctx2d.closePath();
+    ctx2d.clip();
+
+    // ไล่สีจากกลางฝ่ามือออกไป
+    const g = ctx2d.createRadialGradient(cx, cy, 0, cx, cy, m * 0.09);
+    g.addColorStop(0, 'rgba(' + HUD_CYAN + ',0.30)');
+    g.addColorStop(1, 'rgba(' + HUD_CYAN + ',0.05)');
+    ctx2d.fillStyle = g;
+    ctx2d.fillRect(cx - m, cy - m, m * 2, m * 2);
+
+    // เส้นสแกนกวาดขึ้นลงในกรอบฝ่ามือ
+    const span = Math.max(1, maxY - minY);
+    const sy = minY + ((state.time * 0.55) % 1) * span;
+    ctx2d.strokeStyle = 'rgba(200,255,250,0.55)';
+    ctx2d.lineWidth = Math.max(1.5, m * 0.0035);
+    ctx2d.beginPath();
+    ctx2d.moveTo(cx - m, sy);
+    ctx2d.lineTo(cx + m, sy);
+    ctx2d.stroke();
+    ctx2d.restore();
+
+    // ขอบแผงฝ่ามือ
+    ctx2d.beginPath();
+    ctx2d.moveTo(quad[0].x, quad[0].y);
+    for (let i = 1; i < quad.length; i++) ctx2d.lineTo(quad[i].x, quad[i].y);
+    ctx2d.closePath();
+    ctx2d.strokeStyle = 'rgba(' + HUD_CYAN + ',0.65)';
+    ctx2d.lineWidth = Math.max(1.5, m * 0.0032);
+    ctx2d.stroke();
+  }
+
+  // แกนพลังกลางฝ่ามือ + คลื่นกระจายออกเป็นจังหวะ
+  function drawRepulsor(palm, m) {
+    const R = clamp(m * 0.055, 26, 62);
+    const t = state.time;
+
+    // คลื่นกระจายออก 3 ลูกเหลื่อมเวลากัน (คำนวณจากเวลา ไม่ต้องเก็บสถานะ)
+    for (let k = 0; k < 3; k++) {
+      const ph = ((t * 0.75 + k / 3) % 1);
+      const rr = R * (0.45 + ph * 2.0);
+      const a = (1 - ph) * 0.34;
+      if (a <= 0.01) continue;
+      ctx2d.beginPath();
+      ctx2d.arc(palm.x, palm.y, rr, 0, Math.PI * 2);
+      ctx2d.strokeStyle = 'rgba(' + HUD_CYAN + ',' + a.toFixed(3) + ')';
+      ctx2d.lineWidth = Math.max(1.5, R * 0.07 * (1 - ph));
+      ctx2d.stroke();
+    }
+
+    // แกนกลางเรืองแสง
+    const pulse = 1 + Math.sin(t * 4.2) * 0.14;
+    const cg = ctx2d.createRadialGradient(palm.x, palm.y, 0, palm.x, palm.y, R * 0.85 * pulse);
+    cg.addColorStop(0.00, 'rgba(255,255,255,0.55)');
+    cg.addColorStop(0.35, 'rgba(' + HUD_CYAN + ',0.34)');
+    cg.addColorStop(1.00, 'rgba(' + HUD_CYAN + ',0)');
+    ctx2d.beginPath();
+    ctx2d.arc(palm.x, palm.y, R * 0.85 * pulse, 0, Math.PI * 2);
+    ctx2d.fillStyle = cg;
+    ctx2d.fill();
+  }
+
+  function drawHandSkeletons() {
+    const hands = HandTracker.getHands();
+    if (!hands.length) return;
+    const conns = HandTracker.getConnections();
+    const tips  = HandTracker.getTips();
+    const m = Math.min(W, H);
+
+    for (const h of hands) {
+      const pts = h.points;
+
+      // ---- รอบที่ 1: เงาเข้มรองพื้น (โหมดผสมปกติ) ----
+      // ต้องมาก่อนเสมอ เพราะเป็น "จอ" ให้แสงในรอบถัดไปเด้งขึ้นมา
+      // ถ้าไม่มีชั้นนี้ แสงบวกบนพื้นหลังสว่างจะกลายเป็นสีขาวจนมองไม่เห็น
+      ctx2d.save();
+      ctx2d.lineCap = 'round';
+      ctx2d.lineJoin = 'round';
+      ctx2d.strokeStyle = 'rgba(6,28,42,0.40)';
+      ctx2d.lineWidth = Math.max(10, m * 0.019);
+      ctx2d.beginPath();
+      for (const c of conns) {
+        const a = pts[c[0]], b = pts[c[1]];
+        if (!a || !b) continue;
+        ctx2d.moveTo(a.x, a.y);
+        ctx2d.lineTo(b.x, b.y);
+      }
+      ctx2d.stroke();
+      ctx2d.restore();
+
+      // ---- รอบที่ 2: ชั้นแสง ใช้การผสมแบบแสงบวก ----
+      // จุดที่เส้นซ้อนกันจะสว่างขึ้นจริง เหมือนแสงซ้อนแสง ไม่ใช่สีทับสี
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'lighter';
+      ctx2d.lineCap = 'round';
+      ctx2d.lineJoin = 'round';
+
+      drawPalmMesh(pts, m);
+      drawRepulsor(h.palm, m);
+
+      const glowPasses = [
+        ['rgba(' + HUD_CYAN + ',0.34)', Math.max(7, m * 0.013)],
+        ['rgba(' + HUD_CYAN + ',0.55)', Math.max(3.5, m * 0.006)],
+        ['rgba(232,255,252,0.95)',      Math.max(1.6, m * 0.003)]
+      ];
+      for (const ps of glowPasses) {
+        ctx2d.strokeStyle = ps[0];
+        ctx2d.lineWidth = ps[1];
+        ctx2d.beginPath();
+        for (const c of conns) {
+          const a = pts[c[0]], b = pts[c[1]];
+          if (!a || !b) continue;
+          ctx2d.moveTo(a.x, a.y);
+          ctx2d.lineTo(b.x, b.y);
+        }
+        ctx2d.stroke();
+      }
+
+      // จุดข้อต่อ
+      const jr = Math.max(2.2, m * 0.0042);
+      ctx2d.fillStyle = 'rgba(' + HUD_CYAN + ',0.85)';
+      ctx2d.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        ctx2d.moveTo(pts[i].x + jr, pts[i].y);
+        ctx2d.arc(pts[i].x, pts[i].y, jr, 0, Math.PI * 2);
+      }
+      ctx2d.fill();
+
+      // ปลายนิ้ว: แสงเรืองเต้นจังหวะ + วงแหวน (เหลื่อมเวลากันทีละนิ้ว)
+      for (let i = 0; i < tips.length; i++) {
+        const p = pts[tips[i]];
+        if (!p) continue;
+        const beat = 0.55 + 0.45 * Math.sin(state.time * 3.4 + i * 1.15);
+        const tg = ctx2d.createRadialGradient(p.x, p.y, 0, p.x, p.y, jr * 5 * beat);
+        tg.addColorStop(0, 'rgba(220,255,252,0.75)');
+        tg.addColorStop(1, 'rgba(' + HUD_CYAN + ',0)');
+        ctx2d.beginPath();
+        ctx2d.arc(p.x, p.y, jr * 5 * beat, 0, Math.PI * 2);
+        ctx2d.fillStyle = tg;
+        ctx2d.fill();
+
+        ctx2d.beginPath();
+        ctx2d.arc(p.x, p.y, jr * 2.1, 0, Math.PI * 2);
+        ctx2d.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx2d.lineWidth = Math.max(1.2, m * 0.002);
+        ctx2d.stroke();
+      }
+
+      ctx2d.restore();
+    }
+  }
+
+  /* ---------- ชั้นที่ 2: เส้นทางการเคลื่อนไหวของฝ่ามือ ---------- */
+  function updateTrails() {
+    const palms = HandTracker.getPalms();
+    for (let i = 0; i < trails.length; i++) {
+      if (i < palms.length) {
+        trails[i].push({ x: palms[i].x, y: palms[i].y });
+        if (trails[i].length > 14) trails[i].shift();
+      } else if (trails[i].length) {
+        trails[i].shift();          // มือหายไป ให้หางค่อย ๆ จางหมด
+      }
+    }
+  }
+
+  function drawTrails() {
+    const m = Math.min(W, H);
+    ctx2d.save();
+    for (const tr of trails) {
+      for (let i = 0; i < tr.length; i++) {
+        const t = i / tr.length;
+        ctx2d.beginPath();
+        ctx2d.arc(tr[i].x, tr[i].y, m * 0.008 * t, 0, Math.PI * 2);
+        ctx2d.fillStyle = 'rgba(' + HUD_CYAN + ',' + (t * 0.28).toFixed(3) + ')';
+        ctx2d.fill();
+      }
+    }
+    ctx2d.restore();
+  }
+
+  /* ---------- ชั้นที่ 3: วงเล็งเป้า ---------- */
+  function drawReticle(p, simple) {
+    const m = Math.min(W, H);
+    const R = clamp(m * 0.055, 26, 62);
+    const lockT = clamp(p.lockT || 0, 0, 1);
+    const t = state.time;
+
+    ctx2d.save();
+    ctx2d.translate(p.x, p.y);
+
+    // เงาเข้มรองพื้น — ทำให้ HUD สีฟ้าอ่านออกแม้ห้องเรียนสว่างหรือฉากหลังขาว
+    // เบา ๆ พอให้ตัดกับพื้นหลัง แต่ไม่ทำให้ตัวเลขใต้วงเล็งหม่น
+    const back = ctx2d.createRadialGradient(0, 0, 0, 0, 0, R * 2.6);
+    back.addColorStop(0.00, 'rgba(8,30,45,0.14)');
+    back.addColorStop(0.65, 'rgba(8,30,45,0.08)');
+    back.addColorStop(1.00, 'rgba(8,30,45,0)');
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, R * 2.6, 0, Math.PI * 2);
+    ctx2d.fillStyle = back;
+    ctx2d.fill();
+
+    // แสงเรืองรอบนอก
+    const glow = ctx2d.createRadialGradient(0, 0, 0, 0, 0, R * 3);
+    glow.addColorStop(0, hudColor(lockT, 0.45 + lockT * 0.25));
+    glow.addColorStop(1, hudColor(lockT, 0));
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, R * 3, 0, Math.PI * 2);
+    ctx2d.fillStyle = glow;
+    ctx2d.fill();
+
+    if (!simple) {
+      // เส้นกวาดสแกน หมุนรอบตัว
+      ctx2d.save();
+      ctx2d.rotate(t * 1.5);
+      const sweep = ctx2d.createLinearGradient(0, 0, R * 1.8, 0);
+      sweep.addColorStop(0, hudColor(lockT, 0));
+      sweep.addColorStop(1, hudColor(lockT, 0.55));
+      ctx2d.strokeStyle = sweep;
+      ctx2d.lineWidth = Math.max(2, R * 0.07);
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 0);
+      ctx2d.lineTo(R * 1.8, 0);
+      ctx2d.stroke();
+      ctx2d.restore();
+
+      // ส่วนโค้งวงนอก 3 ชิ้น หมุนตามเข็ม (เร่งขึ้นตอนล็อกเป้า)
+      ctx2d.save();
+      ctx2d.rotate(t * (0.5 + lockT * 1.6));
+      ctx2d.lineCap = 'round';
+      for (let pass = 0; pass < 2; pass++) {
+        ctx2d.strokeStyle = pass ? hudColor(lockT, 0.97) : 'rgba(6,28,42,0.34)';
+        ctx2d.lineWidth = pass ? Math.max(3, R * 0.13) : Math.max(5.5, R * 0.21);
+        for (let i = 0; i < 3; i++) {
+          const a0 = (i / 3) * Math.PI * 2;
+          ctx2d.beginPath();
+          ctx2d.arc(0, 0, R * 1.75, a0, a0 + 0.85);
+          ctx2d.stroke();
+        }
+      }
+      ctx2d.restore();
+
+      // ขีดสเกล 12 ขีด หมุนสวนทาง
+      ctx2d.save();
+      ctx2d.rotate(-t * 0.35);
+      ctx2d.strokeStyle = hudColor(lockT, 0.55);
+      ctx2d.lineWidth = Math.max(1.5, R * 0.05);
+      ctx2d.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const long = (i % 3 === 0);
+        const r0 = R * 1.28;
+        const r1 = R * (long ? 1.52 : 1.42);
+        ctx2d.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        ctx2d.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      }
+      ctx2d.stroke();
+      ctx2d.restore();
+    }
+
+    // กรอบมุมสี่มุม — หุบเข้าหาศูนย์กลางเมื่อกำลังล็อกเป้า
+    const br = R * (2.25 - lockT * 0.75);
+    const len = R * 0.45;
+    ctx2d.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++) {
+      ctx2d.strokeStyle = pass ? hudColor(lockT, 0.92 + lockT * 0.08) : 'rgba(6,28,42,0.34)';
+      ctx2d.lineWidth = pass ? Math.max(3, R * 0.12) : Math.max(5.5, R * 0.2);
+      ctx2d.beginPath();
+      for (let sx = -1; sx <= 1; sx += 2) {
+        for (let sy = -1; sy <= 1; sy += 2) {
+          const cx = sx * br, cy = sy * br;
+          ctx2d.moveTo(cx - sx * len, cy);
+          ctx2d.lineTo(cx, cy);
+          ctx2d.lineTo(cx, cy - sy * len);
+        }
+      }
+      ctx2d.stroke();
+    }
+
+    // วงในบาง ๆ
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, R * 0.92, 0, Math.PI * 2);
+    ctx2d.strokeStyle = hudColor(lockT, 0.7);
+    ctx2d.lineWidth = Math.max(2, R * 0.06);
+    ctx2d.stroke();
+
+    // กากบาทเล็ง (เว้นช่องตรงกลาง)
+    ctx2d.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx2d.lineWidth = Math.max(2, R * 0.06);
+    ctx2d.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      ctx2d.moveTo(Math.cos(a) * R * 0.38, Math.sin(a) * R * 0.38);
+      ctx2d.lineTo(Math.cos(a) * R * 0.66, Math.sin(a) * R * 0.66);
+    }
+    ctx2d.stroke();
+
+    // แถบความคืบหน้าการล็อกเป้า
+    if (lockT > 0.02) {
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.arc(0, 0, R * 1.12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lockT);
+      ctx2d.strokeStyle = 'rgba(6,28,42,0.3)';
+      ctx2d.lineWidth = Math.max(6, R * 0.24);
+      ctx2d.stroke();
+      ctx2d.beginPath();
+      ctx2d.arc(0, 0, R * 1.12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lockT);
+      ctx2d.strokeStyle = hudColor(lockT, 0.98);
+      ctx2d.lineWidth = Math.max(3.5, R * 0.15);
+      ctx2d.stroke();
+    }
+
+    // แกนกลาง เต้นเป็นจังหวะ
+    const pulse = 1 + Math.sin(t * (5 + lockT * 9)) * 0.12;
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, R * 0.26 * pulse, 0, Math.PI * 2);
+    ctx2d.fillStyle = hudColor(lockT, 0.95);
+    ctx2d.fill();
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, R * 0.13 * pulse, 0, Math.PI * 2);
+    ctx2d.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx2d.fill();
+
+    ctx2d.restore();
+  }
+
+  function drawPointers(pointers) {
+    for (const p of pointers) {
+      // เมาส์/สัมผัสใช้แบบเรียบง่ายกว่า เพราะไม่ได้ใช้การเล็งค้าง
+      drawReticle(p, p.kind !== 'hand');
+    }
+  }
+
+  /* ---------- วาดหนึ่งเฟรม ---------- */
+  function draw(pointers) {
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx2d.clearRect(0, 0, W, H);
+
+    if (CameraSystem.isLive()) drawVideoMirrored();
+    else drawCandyBackground();
+
+    if (state.screen === 'playing') {
+      // ★ ลำดับสำคัญ: โครงมือต้องอยู่ "ใต้" ฟอง ไม่งั้นจะบังตัวเลขที่เด็กกำลังจะเลือก
+      //   (ตรงกับภาพจริงด้วย เพราะฟองก็ถูกวาดทับมือจริงในวิดีโออยู่แล้ว)
+      drawTrails();
+      if (!state.lowPerf) drawHandSkeletons();   // ตัดทิ้งก่อนถ้าเครื่องช้า
+      for (const b of state.bubbles) drawBubble(b);
+      drawParticles();
+      drawPointers(pointers);                   // วงเล็งอยู่บนสุดเสมอ ต้องเห็นตลอด
+    }
+  }
+
+  return {
+    draw, resize, videoToCanvas, computeVideoRect, updateTrails,
+    width: () => W, height: () => H
+  };
+})();
+
+/* ============================================================
+   13) UI — ผูกปุ่ม, HUD, หน้าจอ, และหน้าตรวจระบบ
+   ============================================================ */
+const UI = (() => {
+  const el = {
+    startScreen: $('startScreen'),
+    endScreen:   $('endScreen'),
+    hud:         $('hud'),
+    toast:       $('toast'),
+    hudScore:    $('hudScore'),
+    hudRound:    $('hudRound'),
+    hudHint:     $('hudHint'),
+    hudStatus:   $('hudStatus'),
+    promptTitle: $('promptTitle'),
+    promptTarget:$('promptTarget'),
+    promptTh:    $('promptTh'),
+    timerFill:   $('timerFill'),
+    timerText:   $('timerText'),
+    modeChips:   $('modeChips'),
+    diffChips:   $('diffChips'),
+    timeChips:   $('timeChips'),
+    rateChips:   $('rateChips'),
+    ctrlChips:   $('ctrlChips'),
+    roundChips:  $('roundChips'),
+    sessionChips:$('sessionChips'),
+    sessionTimeChips: $('sessionTimeChips'),
+    advPanel:    $('advPanel'),
+    teamChips:   $('teamChips'),
+    teamNames:   $('teamNames'),
+    sysPanel:    $('sysPanel'),
+    endScore:    $('endScore'),
+    endTotal:    $('endTotal'),
+    endStars:    $('endStars'),
+    endMsg:      $('endMsg'),
+    endStat:     $('endStat'),
+    endTeams:    $('endTeams'),
+    endMissed:   $('endMissed'),
+    pauseScreen: $('pauseScreen'),
+    precheckScreen: $('precheckScreen'),
+    precheckPanel:  $('precheckPanel'),
+    precheckActions:$('precheckActions'),
+    precheckDone:   $('precheckDone'),
+    readyScreen: $('readyScreen'),
+    readyTurn:   $('readyTurn'),
+    readyTeam:   $('readyTeam'),
+    readyInfo:   $('readyInfo'),
+    readyPrev:   $('readyPrev'),
+    bigCount:    $('bigCount'),
+    btnMute:     $('btnMute'),
+    btnHide:     $('btnHide'),
+    btnPause:    $('btnPause')
+  };
+  let toastTimer = null;
+
+  /* ---------- ตัวเลือกบนหน้าเริ่ม ---------- */
+  // สร้างปุ่มชิปหนึ่งปุ่ม: label (มี <small> ได้), เลือกอยู่ไหม, ทำอะไรตอนกด
+  function chip(parent, label, on, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (on ? ' on' : '');
+    b.innerHTML = label;
+    b.addEventListener('click', onClick);
+    parent.appendChild(b);
+  }
+
+  function buildChips() {
+    // โหมดการเล่น
+    el.modeChips.innerHTML = '';
+    Object.keys(MODES).forEach(key => {
+      const m = MODES[key];
+      chip(el.modeChips, m.label + '<small>' + m.sub + '</small>', key === state.mode,
+        () => { state.mode = key; buildChips(); saveSettings(); });
+    });
+
+    // ระดับความยาก
+    el.diffChips.innerHTML = '';
+    Object.keys(DIFFICULTY).forEach(key => {
+      const d = DIFFICULTY[key];
+      chip(el.diffChips, d.label + '<small>' + d.sub + '</small>', key === state.difficulty,
+        () => { state.difficulty = key; buildChips(); saveSettings(); });
+    });
+
+    // วิธีจับฟองคำตอบ — grab (กำมือ) / dwell (แตะค้าง)
+    el.ctrlChips.innerHTML = '';
+    chip(el.ctrlChips, '✊ กำมือจับ<small>กางนิ้วแล้วกำ</small>', state.control === 'grab',
+      () => { state.control = 'grab'; buildChips(); saveSettings(); });
+    chip(el.ctrlChips, '✋ แตะค้าง<small>เอาฝ่ามือแตะ</small>', state.control === 'dwell',
+      () => { state.control = 'dwell'; buildChips(); saveSettings(); });
+
+    // ความยาวเกม — โหมดทีมความหมายเป็น "ต่อทีม" จึงปรับป้ายให้ชัด
+    const perTeam = state.teams.length > 1;
+    setText($('sessionLabel'), perTeam ? '🏁 กติกาการแข่ง (ต่อทีม)' : '🏁 ความยาวเกม');
+    el.sessionChips.innerHTML = '';
+    chip(el.sessionChips, perTeam ? '🔢 จำนวนข้อ' : '🔢 ตามจำนวนข้อ', state.sessionMode === 'rounds',
+      () => { state.sessionMode = 'rounds'; buildChips(); saveSettings(); });
+    chip(el.sessionChips, perTeam ? '⏳ จับเวลา' : '⏳ ตามเวลา', state.sessionMode === 'time',
+      () => { state.sessionMode = 'time'; buildChips(); saveSettings(); });
+
+    // จำนวนข้อ (โชว์เมื่อโหมดจำนวนข้อ) — โหมดทีม = ข้อต่อทีม แข่งกันเวลา
+    el.roundChips.innerHTML = '';
+    el.roundChips.style.display = state.sessionMode === 'rounds' ? '' : 'none';
+    CONFIG.ROUND_OPTIONS.forEach(nq => {
+      const sub = perTeam ? '<small>ต่อทีม</small>' : (nq === CONFIG.DEFAULT_ROUNDS ? '<small>แนะนำ</small>' : '<small>&nbsp;</small>');
+      chip(el.roundChips, nq + ' ข้อ' + sub, nq === state.totalRounds,
+        () => { state.totalRounds = nq; buildChips(); saveSettings(); });
+    });
+
+    // เวลา (โชว์เมื่อโหมดจับเวลา) — โหมดทีม = เวลาต่อทีม
+    el.sessionTimeChips.innerHTML = '';
+    el.sessionTimeChips.style.display = state.sessionMode === 'time' ? '' : 'none';
+    CONFIG.SESSION_TIMES.forEach(o => {
+      const sub = perTeam ? '<small>ต่อทีม</small>' : (o.value === CONFIG.DEFAULT_SESSION_TIME ? '<small>แนะนำ</small>' : '<small>&nbsp;</small>');
+      chip(el.sessionTimeChips, o.label + sub, o.value === state.sessionTime,
+        () => { state.sessionTime = o.value; buildChips(); saveSettings(); });
+    });
+
+    // เวลาต่อข้อ
+    el.timeChips.innerHTML = '';
+    CONFIG.TIME_OPTIONS.forEach(t => {
+      chip(el.timeChips, t + ' วินาที' + (t === CONFIG.DEFAULT_TIME ? '<small>แนะนำ</small>' : '<small>&nbsp;</small>'),
+        t === state.roundTime,
+        () => { state.roundTime = t; buildChips(); saveSettings(); });
+    });
+
+    // ความเร็วเสียง — กดแล้วได้ยินตัวอย่างทันที ครูจะได้เลือกจากหูจริง
+    el.rateChips.innerHTML = '';
+    CONFIG.SPEECH_RATES.forEach(r => {
+      chip(el.rateChips, r.label + '<small>' + r.sub + '</small>', r.value === state.speechRate,
+        () => { state.speechRate = r.value; buildChips(); saveSettings(); AudioSystem.unlock();
+                AudioSystem.speak('สาม บวก ห้า เท่ากับเท่าไร', { rate: r.value }); });
+    });
+
+    buildTeamChips();
+  }
+
+  // จำนวนทีม + ช่องกรอกชื่อทีม
+  function buildTeamChips() {
+    el.teamChips.innerHTML = '';
+    const counts = [{ n: 0, label: '👤 เล่นเดี่ยว' }, { n: 2, label: '2 ทีม' },
+                    { n: 3, label: '3 ทีม' }, { n: 4, label: '4 ทีม' }];
+    const cur = state.teams.length;   // 0 = เดี่ยว
+    counts.forEach(c => {
+      chip(el.teamChips, c.label, cur === c.n,
+        () => { setTeamCount(c.n); buildChips(); saveSettings(); });
+    });
+
+    // ช่องกรอกชื่อทีม
+    el.teamNames.innerHTML = '';
+    if (state.teams.length > 1) {
+      state.teams.forEach((t, i) => {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'team-input';
+        inp.maxLength = 14;
+        inp.value = t.name;
+        inp.placeholder = 'ทีม ' + (i + 1);
+        inp.addEventListener('input', () => {
+          state.teams[i].name = inp.value.trim() || ('ทีม ' + (i + 1));
+          saveSettings();
+        });
+        el.teamNames.appendChild(inp);
+      });
+    }
+  }
+
+  // ตั้งจำนวนทีม โดยรักษาชื่อเดิมที่ครูพิมพ์ไว้
+  function setTeamCount(n) {
+    if (n === 0) { state.teams = []; return; }
+    const old = state.teams;
+    state.teams = [];
+    for (let i = 0; i < n; i++) {
+      state.teams.push({
+        name: (old[i] && old[i].name) ? old[i].name : ('ทีม ' + (i + 1)),
+        score: 0, firstTry: 0, time: 0, done: false
+      });
+    }
+  }
+
+  /* ---------- ข้อความกลางจอ ---------- */
+  function showToast(main, kind, sub) {
+    el.toast.className = kind + ' show';
+    el.toast.innerHTML = main + (sub ? '<span class="sub">' + sub + '</span>' : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 1600);
+  }
+  function hideToast() {
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    el.toast.className = '';
+  }
+
+  /* ---------- การ์ดโจทย์ ---------- */
+  function refreshPrompt() {
+    const q = state.question;
+    if (!q) return;
+    setText(el.promptTitle, q.promptTitle);
+    // ปุ่ม 🙈 ซ่อนโจทย์เลข ให้เด็กฟังเสียงล้วน ๆ (กดแล้วโชว์ "?" แทน)
+    setText(el.promptTarget, state.showTarget ? q.display : '?');
+    setText(el.promptTh, q.displayTh || '');
+  }
+
+  /* ---------- HUD ---------- */
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // เวลาแข่ง — ละเอียดถึงทศนิยม 1 ตำแหน่ง เพื่อให้เห็นความต่างจริง (กันดูเหมือนเสมอ)
+  function fmtRace(sec) {
+    sec = Math.max(0, sec);
+    const m = Math.floor(sec / 60), s = sec - m * 60;
+    return m > 0
+      ? m + ':' + (s < 10 ? '0' : '') + s.toFixed(1)
+      : s.toFixed(1) + ' วิ';
+  }
+
+  function updateHud() {
+    if (state.screen !== 'playing') return;
+    const team = state.teams[state.activeTeam];
+
+    // แถบคะแนน: โหมดทีมแสดงชื่อทีมที่กำลังเล่น + คะแนนทีมนั้น
+    setText(el.hudScore, team ? (team.name + ' : ' + team.score) : state.score);
+
+    // มุมขวา: โหมดเวลาโชว์เวลาที่เหลือ · โหมดจำนวนข้อโชว์ข้อที่/ทั้งหมด (+ เวลาที่ใช้ถ้าแข่งทีม)
+    if (state.sessionMode === 'time') {
+      setText(el.hudRound, '⏱ ' + fmtClock(state.sessionLeft));
+    } else {
+      let txt = 'ข้อ ' + Math.min(state.teamRoundsDone + 1, state.totalRounds) + '/' + state.totalRounds;
+      if (team) txt += ' · ⏱ ' + fmtClock(team.time);   // แข่งเวลา โชว์เวลาที่ใช้
+      setText(el.hudRound, txt);
+    }
+
+    // นับถอยหลังตัวใหญ่ 10 วินาทีสุดท้าย (โหมดเวลา)
+    updateBigCount();
+
+    const ratio = clamp(state.timeLeft / state.roundTime, 0, 1);
+    el.timerFill.style.width = (ratio * 100).toFixed(1) + '%';
+    if (state.timeLeft <= 3) el.timerFill.classList.add('warn');
+    else el.timerFill.classList.remove('warn');
+    setText(el.timerText, Math.ceil(state.timeLeft));
+
+    setText(el.hudStatus, statusLine());
+  }
+
+  // เลขนับถอยหลังตัวใหญ่กลางจอ ช่วง 10 วินาทีสุดท้ายของตา (โหมดเวลา)
+  let lastBeep = -1;
+  function updateBigCount() {
+    const show = state.sessionMode === 'time' && !state.paused &&
+                 state.roundState !== 'idle' &&
+                 state.sessionLeft > 0 && state.sessionLeft <= 10;
+    if (!show) { el.bigCount.classList.add('hidden'); lastBeep = -1; return; }
+    const n = Math.ceil(state.sessionLeft);
+    setText(el.bigCount, n);
+    el.bigCount.classList.remove('hidden');
+    el.bigCount.classList.toggle('urgent', n <= 5);
+    // ตีจังหวะทุกวินาที (เสียงเตือนสั้น ๆ)
+    if (n !== lastBeep) { lastBeep = n; AudioSystem.tick(n <= 5); el.bigCount.classList.remove('pulse'); void el.bigCount.offsetWidth; el.bigCount.classList.add('pulse'); }
+  }
+
+  // ข้อความสถานะกล้อง/AI ตามข้อกำหนด
+  function statusLine() {
+    const cam = CameraSystem.getStatus();
+    const ai  = HandTracker.getStatus();
+
+    if (cam === 'requesting') return '📷 กำลังขออนุญาตเปิดกล้อง...';
+    if (cam === 'denied')     return '🖱️ ไม่ได้รับอนุญาตให้ใช้กล้อง — ใช้เมาส์หรือสัมผัสแทนได้';
+    if (cam === 'notfound')   return '🖱️ ไม่พบกล้อง ใช้เมาส์หรือสัมผัสแทนได้';
+    if (cam === 'unsupported')return '🖱️ เบราว์เซอร์ไม่รองรับกล้อง ใช้เมาส์หรือสัมผัสแทนได้';
+
+    if (ai === 'loading') return '⏳ กำลังโหลดระบบตรวจจับมือ... (ระหว่างนี้ใช้เมาส์เล่นได้)';
+    if (ai === 'failed')  return '⚠️ โหลดระบบตรวจจับมือไม่สำเร็จ — ใช้เมาส์หรือสัมผัสแทนได้';
+
+    if (cam === 'ready' && ai === 'ready') {
+      const n = HandTracker.getHandCount();
+      if (n > 0) return '✅ กล้องพร้อม • ตรวจพบมือ ' + n + ' ข้าง';
+      return '✅ กล้องพร้อม • ยกฝ่ามือขึ้นให้กล้องเห็น';
+    }
+    if (cam === 'ready') return '✅ กล้องพร้อม • กำลังเตรียมระบบตรวจจับมือ';
+    return 'กำลังเตรียมระบบ...';
+  }
+
+  /* ---------- สลับหน้าจอ ---------- */
+  function showStartScreen() {
+    state.screen = 'start';
+    el.startScreen.classList.remove('hidden');
+    el.endScreen.classList.add('hidden');
+    el.hud.classList.add('hidden');
+    hideToast();
+    buildChips();
+    BubbleLabelSystem.show(false);
+  }
+
+  // จอเตรียมทีม — คั่นก่อนแต่ละทีมออกเล่น รอครูกด "เริ่ม"
+  function showReadyScreen() {
+    state.screen = 'ready';
+    el.startScreen.classList.add('hidden');
+    el.endScreen.classList.add('hidden');
+    el.pauseScreen.classList.add('hidden');
+    el.hud.classList.add('hidden');
+    el.readyScreen.classList.remove('hidden');
+    hideToast();
+    BubbleLabelSystem.show(false);
+
+    const i = state.activeTeam, team = state.teams[i];
+    setText(el.readyTurn, 'ตาที่ ' + (i + 1) + ' จาก ' + state.teams.length);
+    setText(el.readyTeam, '👉 ' + team.name);
+    // บอกกติกาของตานี้
+    el.readyInfo.innerHTML = state.sessionMode === 'time'
+      ? 'มีเวลา <b>' + fmtClock(state.sessionTime) + '</b> ตอบให้ได้มากที่สุด!'
+      : 'เล่น <b>' + state.totalRounds + ' ข้อ</b> — แข่งกันว่าทีมไหนทำเสร็จ<b>เร็วที่สุด</b>';
+    // สรุปผลทีมก่อนหน้า (ถ้ามี)
+    const prev = state.teams.filter(t => t.done);
+    if (prev.length) {
+      el.readyPrev.innerHTML = '<div class="rp-title">ผลที่ผ่านมา</div>' + prev.map(t =>
+        '<div class="rp-row"><span>' + escapeHtml(t.name) + '</span><span>' + t.score + ' แต้ม' +
+        (state.sessionMode === 'rounds' ? ' · ' + fmtRace(t.time) : '') + '</span></div>').join('');
+      el.readyPrev.classList.remove('hidden');
+    } else {
+      el.readyPrev.classList.add('hidden');
+    }
+  }
+
+  function showPlayScreen() {
+    state.screen = 'playing';
+    el.startScreen.classList.add('hidden');
+    el.endScreen.classList.add('hidden');
+    el.pauseScreen.classList.add('hidden');
+    el.readyScreen.classList.add('hidden');
+    el.bigCount.classList.add('hidden');
+    el.hud.classList.remove('hidden');
+    // คำแนะนำเปลี่ยนตามวิธีจับที่เลือก
+    const verb = state.control === 'grab' ? 'กางนิ้วเล็งแล้วกำมือจับ' : 'เอาฝ่ามือแตะค้าง';
+    const hints = {
+      addition:    '🖐️ ฟังโจทย์บวก แล้ว' + verb + 'ฟองคำตอบ',
+      subtraction: '🖐️ ฟังโจทย์ลบ แล้ว' + verb + 'ฟองคำตอบ',
+      mixed:       '🖐️ ฟังโจทย์บวก-ลบ แล้ว' + verb + 'ฟองคำตอบ'
+    };
+    setText(el.hudHint, hints[state.mode] || ('🖐️ ' + verb + 'ฟองคำตอบ'));
+    BubbleLabelSystem.show(true);
+  }
+
+  function showEndScreen() {
+    el.endScreen.classList.remove('hidden');
+    el.hud.classList.add('hidden');
+    el.readyScreen.classList.add('hidden');
+    BubbleLabelSystem.show(false);
+    el.bigCount.classList.add('hidden');
+    hideToast();
+
+    const team = state.teams.length > 1;
+
+    if (team) {
+      // ---- โหมดแข่งทีม: นำด้วยผู้ชนะ (หรือผลเสมอ) + ตารางอันดับ ----
+      const ranked = RoundSystem.rankedTeams();
+      const winners = RoundSystem.firstPlaceTeams();
+      const tie = winners.length > 1;
+      const winIds = new Set(winners);
+
+      setText(el.endScore, tie ? '🤝' : '🏆');
+      setText(el.endTotal, '');
+      setText(el.endStars, '');
+      setText(el.endMsg, tie
+        ? 'เสมอกัน! ' + winners.map(t => t.name).join(' กับ ')
+        : 'ทีมชนะคือ ' + winners[0].name + '!');
+      setText(el.endStat, state.sessionMode === 'rounds'
+        ? 'แข่งกันทำ ' + state.totalRounds + ' ข้อ ให้เร็วและถูกที่สุด'
+        : 'แข่งกันเก็บแต้มในเวลา ' + fmtClock(state.sessionTime) + ' ต่อทีม');
+
+      const medals = ['🥇', '🥈', '🥉'];
+      let html = '<h3>🏆 อันดับทีม</h3>';
+      ranked.forEach((t, i) => {
+        const first = winIds.has(t);           // ได้ที่ 1 (อาจร่วมกันหลายทีม)
+        const detail = t.score + ' แต้ม' +
+          (state.sessionMode === 'rounds' ? ' · ⏱ ' + fmtRace(t.time) : '');
+        // เสมอ = ทุกทีมที่ 1 ได้ 🥇 เท่ากัน · ไม่เสมอ = เหรียญตามอันดับ
+        const mark = first ? (tie ? '🥇' : medals[0]) : (medals[i] || (i + 1) + '.');
+        html += '<div class="rank-row' + (first ? ' lead' : '') + '"><span class="rk">' +
+                mark + '</span>' +
+                '<span class="rn">' + escapeHtml(t.name) + '</span>' +
+                '<span class="rs">' + detail + '</span></div>';
+      });
+      el.endTeams.innerHTML = html;
+      el.endTeams.classList.remove('hidden');
+    } else {
+      // ---- โหมดเดี่ยว: คะแนน + ดาว ----
+      const total = state.sessionMode === 'time' ? Math.max(state.round, 1) : state.totalRounds;
+      const s = state.score;
+      const n = ScoreSystem.stars(s, total);
+      setText(el.endScore, s);
+      setText(el.endTotal, '/' + total);
+      setText(el.endStars, '⭐'.repeat(n) + '☆'.repeat(3 - n));
+      setText(el.endMsg, ScoreSystem.message(s, total));
+      setText(el.endStat, 'ตอบถูกตั้งแต่ครั้งแรก ' + state.firstTry + ' จาก ' + total + ' ข้อ');
+      el.endTeams.classList.add('hidden');
+    }
+    const s = state.score;
+
+    // ---- สรุปสำหรับครู: โจทย์ที่พลาด ----
+    const uniqueMissed = [];
+    for (const L of state.missedProblems) if (uniqueMissed.indexOf(L) < 0) uniqueMissed.push(L);
+    if (uniqueMissed.length) {
+      el.endMissed.innerHTML = '<span class="tn-label">📌 สำหรับครู — โจทย์ที่ควรทบทวน:</span> ' +
+        uniqueMissed.map(L => '<span class="miss-chip">' + escapeHtml(L) + '</span>').join('');
+      el.endMissed.classList.remove('hidden');
+    } else if (s > 0) {
+      el.endMissed.innerHTML = '<span class="tn-label">📌 สำหรับครู:</span> เด็กตอบถูกทุกข้อตั้งแต่ครั้งแรก เก่งมาก! 🌟';
+      el.endMissed.classList.remove('hidden');
+    } else {
+      el.endMissed.classList.add('hidden');
+    }
+  }
+
+  /* ---------- หน้าตรวจระบบ ---------- */
+  function sysRow(mark, title, detail) {
+    return '<div class="sys-row"><span class="mark">' + mark + '</span>' +
+           '<span><b>' + title + '</b><br>' + detail + '</span></div>';
+  }
+
+  // targetPanel: ไม่ระบุ = กล่องผลในหน้าเริ่ม · ระบุ = กล่องผลในป็อปอัพ
+  async function runSystemCheck(targetPanel) {
+    const p = targetPanel || el.sysPanel;
+    p.classList.remove('hidden');
+    p.innerHTML = '<div class="sys-row"><span class="mark">⏳</span><span>กำลังตรวจ...</span></div>';
+
+    const rows = [];
+
+    // 1) HTTPS / secure context — เงื่อนไขบังคับของการเปิดกล้อง
+    const host = location.hostname;
+    const secure = window.isSecureContext ||
+                   location.protocol === 'https:' ||
+                   host === 'localhost' || host === '127.0.0.1';
+    rows.push(secure
+      ? sysRow('✅', 'การเชื่อมต่อปลอดภัย (HTTPS/localhost)', 'ที่อยู่: ' + (location.protocol + '//' + (host || 'file')))
+      : sysRow('❌', 'ไม่ใช่ HTTPS หรือ localhost',
+          'เบราว์เซอร์จะบล็อกกล้องในกรณีนี้ ต้องเปิดผ่านลิงก์ HTTPS หรือ localhost (ที่อยู่ปัจจุบัน: ' + location.protocol + ')'));
+    p.innerHTML = rows.join('');
+
+    // 2) กล้อง — ขอสิทธิ์แล้วปิดทันที ไม่ค้างไว้
+    let camOk = false;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      rows.push(sysRow('❌', 'เบราว์เซอร์ไม่รองรับการเปิดกล้อง', 'แนะนำใช้ Google Chrome หรือ Microsoft Edge เวอร์ชันใหม่'));
+    } else {
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        st.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        camOk = true;
+        rows.push(sysRow('✅', 'กล้องใช้งานได้', 'ได้รับอนุญาตเปิดกล้องเรียบร้อย'));
+      } catch (err) {
+        const nm = err && err.name ? err.name : '';
+        rows.push(sysRow('❌', 'เปิดกล้องไม่ได้',
+          nm === 'NotAllowedError' ? 'ยังไม่ได้กดอนุญาต — กดไอคอนกล้องบนแถบที่อยู่ของเบราว์เซอร์เพื่ออนุญาต'
+          : nm === 'NotFoundError' ? 'ไม่พบกล้องในเครื่องนี้ (ยังเล่นด้วยเมาส์หรือสัมผัสได้)'
+          : 'ข้อผิดพลาด: ' + nm));
+      }
+    }
+    p.innerHTML = rows.join('');
+
+    // 3) โมเดลตรวจจับมือ (ต้องมีอินเทอร์เน็ตเพื่อโหลดจาก CDN)
+    rows.push(sysRow('⏳', 'กำลังโหลดระบบตรวจจับมือ...', 'ครั้งแรกดาวน์โหลดประมาณ 17 MB แล้วเครื่องจะจำไว้ ครั้งต่อไปเปิดเร็ว'));
+    p.innerHTML = rows.join('');
+    const aiOk = await HandTracker.load();
+    rows.pop();
+    rows.push(aiOk
+      ? sysRow('✅', 'ระบบตรวจจับมือพร้อม',
+          'MediaPipe Hand Landmarker v' + CONFIG.MP_VERSION +
+          (HandTracker.getMessage() === 'local' ? ' · โหลดจากเว็บนี้เอง (ไม่พึ่ง CDN)' : ' · โหลดจาก CDN สำรอง'))
+      : sysRow('❌', 'โหลดระบบตรวจจับมือไม่สำเร็จ',
+          'ตรวจสอบอินเทอร์เน็ต หรืออาจถูกไฟร์วอลล์โรงเรียนบล็อก — ยังเล่นด้วยเมาส์หรือสัมผัสได้ (' +
+          (HandTracker.getMessage() || '-') + ')'));
+    p.innerHTML = rows.join('');
+
+    // 4) เสียงพูดภาษาไทย
+    AudioSystem.unlock();
+    const hasSpeech = ('speechSynthesis' in window);
+    rows.push(hasSpeech && AudioSystem.hasThaiVoice()
+      ? sysRow('✅', 'เสียงอ่านภาษาไทยพร้อม', 'ใช้เสียง: ' + AudioSystem.voiceName())
+      : sysRow(hasSpeech ? '⚠️' : '❌', 'ไม่พบเสียงอ่านภาษาไทย',
+          hasSpeech ? 'เครื่องนี้ยังไม่มีเสียง th-TH ติดตั้ง เกมยังเล่นได้แต่จะไม่มีเสียงอ่านโจทย์'
+                    : 'เบราว์เซอร์ไม่รองรับ Web Speech API'));
+
+    const speechOk = hasSpeech && AudioSystem.hasThaiVoice();
+
+    // สรุป
+    const verdict = (secure && camOk && aiOk)
+      ? sysRow('🎉', 'พร้อมเล่นแบบเต็มรูปแบบ', 'ใช้มือชนฟองได้เลย')
+      : (secure || camOk)
+        ? sysRow('🖱️', 'เล่นได้แบบเมาส์/สัมผัส', 'บางส่วนใช้ไม่ได้ แต่เกมยังเล่นได้ครบทุกข้อ')
+        : sysRow('⚠️', 'ต้องแก้ก่อนเล่น', 'ดูรายการที่ขึ้น ❌ ด้านบน');
+    rows.push(verdict);
+    p.innerHTML = rows.join('');
+
+    // ---- ปุ่มคัดลอกผลตรวจ (ให้ครูส่งให้ผู้พัฒนาแก้ทางไกลได้) ----
+    const mark = ok => ok ? 'ผ่าน' : 'ไม่ผ่าน';
+    const report =
+      'ผลตรวจระบบ บวก-ลบ กำฟองคำตอบ AR\n' +
+      '- HTTPS/localhost: ' + mark(secure) + ' (' + location.href + ')\n' +
+      '- กล้อง: ' + mark(camOk) + '\n' +
+      '- ระบบตรวจจับมือ: ' + mark(aiOk) + (aiOk ? '' : ' (' + (HandTracker.getMessage() || '-') + ')') + '\n' +
+      '- เสียงไทย: ' + mark(speechOk) + (speechOk ? ' (' + AudioSystem.voiceName() + ')' : '') + '\n' +
+      '- เบราว์เซอร์: ' + navigator.userAgent + '\n' +
+      '- ขนาดจอ: ' + window.innerWidth + 'x' + window.innerHeight;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn ghost';
+    copyBtn.style.marginTop = '10px';
+    copyBtn.textContent = '📋 คัดลอกผลตรวจ (ส่งให้ผู้พัฒนา)';
+    copyBtn.addEventListener('click', async () => {
+      let done = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(report);
+          done = true;
+        }
+      } catch (e) { /* คัดลอกอัตโนมัติไม่ได้ */ }
+      copyBtn.textContent = done ? '✅ คัดลอกแล้ว!' : '👇 กดค้างเพื่อคัดลอกข้อความด้านล่าง';
+      if (!done) {
+        // เบราว์เซอร์ไม่ให้คัดลอกอัตโนมัติ → โชว์กล่องข้อความให้เลือกเอง
+        const ta = document.createElement('textarea');
+        ta.value = report;
+        ta.readOnly = true;
+        ta.style.cssText = 'width:100%;margin-top:8px;height:120px;font-size:12px;border-radius:10px;padding:8px';
+        p.appendChild(ta);
+        ta.focus(); ta.select();
+      }
+      setTimeout(() => { copyBtn.textContent = '📋 คัดลอกผลตรวจ (ส่งให้ผู้พัฒนา)'; }, 2500);
+    });
+    p.appendChild(copyBtn);
+  }
+
+  /* ---------- ผูกปุ่มทั้งหมด ---------- */
+  function bind() {
+    $('btnStart').addEventListener('click', startGame);
+    $('btnSysCheck').addEventListener('click', () => { runSystemCheck(); });
+
+    // ลองฟังเสียงตัวอย่างก่อนเริ่มเกม (ปลุกระบบเสียงไปในตัวด้วย)
+    $('btnTryVoice').addEventListener('click', () => {
+      AudioSystem.unlock();
+      AudioSystem.speak('สาม บวก ห้า เท่ากับเท่าไร', { rate: state.speechRate });
+    });
+
+    $('btnRepeat').addEventListener('click', () => RoundSystem.speakPrompt());
+
+    $('btnMute').addEventListener('click', () => {
+      state.muted = !state.muted;
+      el.btnMute.textContent = state.muted ? '🔇' : '🔊';
+      el.btnMute.classList.toggle('off', state.muted);
+      if (state.muted) AudioSystem.stopSpeak();
+    });
+
+    $('btnHide').addEventListener('click', () => {
+      state.showTarget = !state.showTarget;
+      el.btnHide.textContent = state.showTarget ? '🙈' : '👁️';
+      el.btnHide.classList.toggle('off', !state.showTarget);
+      refreshPrompt();
+    });
+
+    $('btnFull').addEventListener('click', () => {
+      try {
+        if (!document.fullscreenElement) {
+          const p = document.documentElement.requestFullscreen();
+          if (p && p.catch) p.catch(() => {});
+        } else {
+          const p = document.exitFullscreen();
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (e) {}
+    });
+
+    $('btnQuit').addEventListener('click', quitToMenu);
+    $('btnReplay').addEventListener('click', startGame);
+    $('btnMenu').addEventListener('click', quitToMenu);
+
+    // พักเกม / เล่นต่อ / จบเกมจากหน้าพัก
+    el.btnPause.addEventListener('click', pauseGame);
+    $('btnResume').addEventListener('click', resumeGame);
+    $('btnPauseQuit').addEventListener('click', () => { resumeGame(); quitToMenu(); });
+
+    // จอเตรียมทีม: ครูกดเริ่มให้ทีมที่ถึงคิวออกเล่น (ปลุกเสียงในจังหวะที่กดด้วย)
+    $('btnTeamGo').addEventListener('click', () => { AudioSystem.unlock(); RoundSystem.beginTurn(); });
+
+    // ป็อปอัพชวนตรวจระบบ
+    $('btnPrecheckRun').addEventListener('click', async () => {
+      AudioSystem.unlock();
+      $('btnPrecheckRun').disabled = true;
+      await runSystemCheck(el.precheckPanel);
+      // ตรวจจบแล้ว: จำไว้ว่าเครื่องนี้ตรวจแล้ว จะได้ไม่เด้งซ้ำทุกครั้ง
+      try { localStorage.setItem(PRECHECK_KEY, '1'); } catch (e) {}
+      el.precheckActions.classList.add('hidden');
+      el.precheckDone.classList.remove('hidden');
+      $('btnPrecheckRun').disabled = false;
+    });
+    $('btnPrecheckSkip').addEventListener('click', hidePrecheck);   // ข้าม = ครั้งหน้าเด้งใหม่
+    $('btnPrecheckPlay').addEventListener('click', hidePrecheck);
+
+    // เปิด/ปิด "ตั้งค่าเพิ่มเติม"
+    $('btnAdv').addEventListener('click', () => {
+      const open = el.advPanel.classList.toggle('hidden') === false;
+      $('btnAdv').setAttribute('aria-expanded', String(open));
+      $('btnAdv').classList.toggle('open', open);
+    });
+
+    // ตั้งสถานะปุ่มเสียง/ซ่อนโจทย์ ให้ตรงกับค่าที่จำไว้
+    el.btnMute.textContent = state.muted ? '🔇' : '🔊';
+    el.btnMute.classList.toggle('off', state.muted);
+    el.btnHide.textContent = state.showTarget ? '🙈' : '👁️';
+    el.btnHide.classList.toggle('off', !state.showTarget);
+  }
+
+  function pauseGame() {
+    if (state.screen !== 'playing' || state.paused) return;
+    state.paused = true;
+    AudioSystem.stopSpeak();
+    el.pauseScreen.classList.remove('hidden');
+  }
+  function resumeGame() {
+    state.paused = false;
+    el.pauseScreen.classList.add('hidden');
+  }
+
+  /* ---------- ป็อปอัพชวนตรวจระบบ (เด้งครั้งแรกที่เข้าเกมบนเครื่องนั้น) ---------- */
+  const PRECHECK_KEY = 'mathBubblePop_precheck_v1';
+  function maybeShowPrecheck() {
+    let done = null;
+    try { done = localStorage.getItem(PRECHECK_KEY); } catch (e) {}
+    if (done) return;                       // เคยตรวจจากป็อปอัพแล้ว ไม่เด้งซ้ำ
+    el.precheckPanel.classList.add('hidden');
+    el.precheckActions.classList.remove('hidden');
+    el.precheckDone.classList.add('hidden');
+    el.precheckScreen.classList.remove('hidden');
+  }
+  function hidePrecheck() {
+    el.precheckScreen.classList.add('hidden');
+  }
+
+  return {
+    bind, buildChips, showToast, hideToast, refreshPrompt, updateHud,
+    showStartScreen, showPlayScreen, showReadyScreen, showEndScreen,
+    runSystemCheck, resumeGame, maybeShowPrecheck, hidePrecheck
+  };
+})();
+
+/* ============================================================
+   การเริ่ม / จบเกม
+   ============================================================ */
+function startGame() {
+  // ต้องปลุกเสียงในจังหวะที่ผู้ใช้กดปุ่ม ไม่งั้นเบราว์เซอร์บล็อก
+  AudioSystem.unlock();
+
+  // โหมดทีมขึ้นจอ "เตรียมทีม" ก่อน · เดี่ยวเริ่มเล่นทันที (ยังเล่นด้วยเมาส์ได้ระหว่างโหลด)
+  RoundSystem.begin();
+
+  // โหลดกล้องและโมเดลแบบขนาน ล้มเหลวได้ทั้งคู่โดยเกมไม่พัง
+  CameraSystem.start().then(ok => { if (ok) HandTracker.reset(); });
+  HandTracker.load();
+}
+
+function quitToMenu() {
+  RoundSystem.cancelAdvance();
+  AudioSystem.stopSpeak();
+  UI.resumeGame();          // เผื่อออกจากหน้าพัก ต้องเคลียร์สถานะพักด้วย
+  $('readyScreen').classList.add('hidden');
+  $('bigCount').classList.add('hidden');
+  state.roundState = 'idle';
+  state.bubbles = [];
+  ParticleSystem.clear();
+  UI.showStartScreen();
+}
+
+/* ============================================================
+   ลูปหลัก
+   ============================================================ */
+let lastTs = 0;
+// วัดเฟรมเรตช่วงต้นเกม ถ้าเครื่องช้าจะปิดโครงมือเรืองแสงให้อัตโนมัติ
+let perfAccum = 0, perfFrames = 0, perfChecked = false;
+
+function frame(ts) {
+  const dtRaw = lastTs ? (ts - lastTs) / 1000 : 0;
+  lastTs = ts;
+  const dt = clamp(dtRaw, 0, 0.05);   // จำกัด dt กันการกระโดดเมื่อสลับแท็บ
+  state.time += dt;
+
+  if (!perfChecked && state.screen === 'playing' && dtRaw > 0 && dtRaw < 0.5) {
+    perfAccum += dtRaw;
+    perfFrames++;
+    if (perfFrames >= 150) {
+      if (perfFrames / perfAccum < 22) state.lowPerf = true;
+      perfChecked = true;
+    }
+  }
+
+  let pointers = [];
+
+  if (state.screen === 'playing') {
+    HandTracker.detect();
+    pointers = PointerSystem.getPointers();
+    Renderer.updateTrails();
+    BubbleSystem.update(dt);
+    ParticleSystem.update(dt);
+    HitSystem.update(dt, pointers);
+    RoundSystem.update(dt);
+    UI.updateHud();
+    BubbleLabelSystem.sync();
+  } else {
+    ParticleSystem.update(dt);
+  }
+
+  Renderer.draw(pointers);
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   เริ่มทำงาน
+   ============================================================ */
+loadSettings();     // ดึงค่าที่ครูเคยตั้งไว้ ก่อนสร้างหน้าจอ
+UI.bind();
+UI.showStartScreen();
+UI.maybeShowPrecheck();   // เครื่องที่ยังไม่เคยตรวจระบบ → เด้งป็อปอัพชวนตรวจก่อนเล่น
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

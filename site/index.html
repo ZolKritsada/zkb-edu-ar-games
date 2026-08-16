@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เกมการเรียนรู้ AR — Developed by Zol Kritsada</title>
+
+<!-- Bootstrap 5.3 (self-hosted) -->
+<link href="bootstrap.min.css" rel="stylesheet">
+<!-- Bootstrap Icons (self-hosted) -->
+<link href="bootstrap-icons.min.css" rel="stylesheet">
+<!-- Mali font -->
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --pink:#ff9ec7; --pink-d:#ff6fa8;
+  --purple:#c4a3ff; --purple-d:#9b6dff;
+  --blue:#8fd4ff; --blue-d:#4fb8f5;
+  --mint:#9df0d0; --mint-d:#4fd8a8;
+  --yellow:#ffe08a; --yellow-d:#ffc63d;
+  --ink:#4a3555;
+  --bg1:#ffe3f1; --bg2:#e7e0ff; --bg3:#daf0ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:'Mali','Noto Sans Thai',system-ui,sans-serif;
+  color:var(--ink);
+  background:linear-gradient(135deg,var(--bg1),var(--bg2) 50%,var(--bg3));
+  background-attachment:fixed; min-height:100vh;
+}
+/* Decorative outline icons keep the existing pastel background playful without competing with content. */
+.bg-doodles{
+  position:fixed; inset:0; overflow:hidden; pointer-events:none;
+  z-index:0;
+}
+.bg-doodles i{
+  position:absolute; display:block; color:var(--purple-d); opacity:.16;
+  font-size:clamp(2.2rem,5vw,4.5rem); line-height:1;
+  filter:drop-shadow(0 2px 0 rgba(255,255,255,.22));
+}
+.bg-doodles .doodle-small{font-size:clamp(1.5rem,3vw,2.7rem);opacity:.11}
+.bg-doodles .doodle-mini{font-size:clamp(1.05rem,2vw,1.8rem);opacity:.1}
+.bg-doodles .doodle-pink{color:var(--pink-d)}
+.bg-doodles .doodle-blue{color:var(--blue-d)}
+.bg-doodles .doodle-mint{color:var(--mint-d)}
+.doodle-1{top:12%;left:5%;transform:rotate(-18deg)}
+.doodle-2{top:23%;right:7%;transform:rotate(16deg)}
+.doodle-3{top:56%;left:4%;transform:rotate(13deg)}
+.doodle-4{top:68%;right:6%;transform:rotate(-14deg)}
+.doodle-5{bottom:7%;left:18%;transform:rotate(-10deg)}
+.doodle-6{bottom:15%;right:20%;transform:rotate(18deg)}
+.doodle-7{top:8%;left:29%;transform:rotate(-10deg)}
+.doodle-8{top:10%;right:27%;transform:rotate(12deg)}
+.doodle-9{top:39%;left:12%;transform:rotate(-18deg)}
+.doodle-10{top:43%;right:12%;transform:rotate(18deg)}
+.doodle-11{top:61%;left:27%;transform:rotate(12deg)}
+.doodle-12{top:60%;right:28%;transform:rotate(-14deg)}
+.doodle-13{bottom:25%;left:8%;transform:rotate(18deg)}
+.doodle-14{bottom:29%;right:8%;transform:rotate(-16deg)}
+.doodle-15{bottom:5%;left:39%;transform:rotate(-8deg)}
+.doodle-16{bottom:6%;right:39%;transform:rotate(12deg)}
+.doodle-17{top:5%;left:13%;transform:rotate(-12deg)}
+.doodle-18{top:5%;right:13%;transform:rotate(14deg)}
+.doodle-19{top:17%;left:19%;transform:rotate(18deg)}
+.doodle-20{top:17%;right:19%;transform:rotate(-14deg)}
+.doodle-21{top:30%;left:4%;transform:rotate(10deg)}
+.doodle-22{top:31%;right:4%;transform:rotate(-18deg)}
+.doodle-23{top:47%;left:22%;transform:rotate(-12deg)}
+.doodle-24{top:47%;right:22%;transform:rotate(15deg)}
+.doodle-25{top:57%;left:39%;transform:rotate(12deg)}
+.doodle-26{top:57%;right:39%;transform:rotate(-15deg)}
+.doodle-27{top:73%;left:16%;transform:rotate(-17deg)}
+.doodle-28{top:73%;right:16%;transform:rotate(14deg)}
+.doodle-29{top:84%;left:30%;transform:rotate(18deg)}
+.doodle-30{top:84%;right:30%;transform:rotate(-12deg)}
+.doodle-31{bottom:4%;left:7%;transform:rotate(11deg)}
+.doodle-32{bottom:4%;right:7%;transform:rotate(-15deg)}
+.navbar,.container,footer{position:relative;z-index:1}
+@media (max-width:575.98px){
+  .bg-doodles i{font-size:2rem;opacity:.1}
+  .doodle-1{top:16%;left:3%}.doodle-2{top:27%;right:3%}
+  .doodle-3{top:57%;left:2%}.doodle-4{top:70%;right:2%}
+  .doodle-5{bottom:8%;left:8%}.doodle-6{bottom:17%;right:9%}
+}
+.bg-doodles--mosaic{
+  display:grid; grid-template-columns:repeat(7,1fr); grid-template-rows:repeat(6,1fr);
+  place-items:center; padding:2.5rem 3vw;
+}
+.bg-doodles--mosaic i{
+  position:static; display:block; opacity:.1; font-size:clamp(1.4rem,3.6vw,3.7rem);
+  color:var(--purple-d); transform:rotate(-10deg);
+}
+.bg-doodles--mosaic i:nth-child(3n){color:var(--pink-d);transform:rotate(13deg)}
+.bg-doodles--mosaic i:nth-child(3n + 2){color:var(--blue-d);transform:rotate(-16deg)}
+.bg-doodles--mosaic i:nth-child(5n){color:var(--mint-d);opacity:.08;transform:rotate(9deg)}
+/* Vary scale and transparency by cell for a layered, hand-scattered feel. */
+.bg-doodles--mosaic i:nth-child(8n + 1){font-size:clamp(2.8rem,5.2vw,5.2rem);opacity:.1;transform:rotate(-18deg);filter:drop-shadow(0 5px 4px rgba(155,109,255,.1))}
+.bg-doodles--mosaic i:nth-child(8n + 2){font-size:clamp(1rem,1.8vw,1.6rem);opacity:.07;transform:rotate(11deg)}
+.bg-doodles--mosaic i:nth-child(8n + 3){font-size:clamp(1.8rem,3.3vw,3.2rem);opacity:.09;transform:rotate(16deg)}
+.bg-doodles--mosaic i:nth-child(8n + 4){font-size:clamp(1.2rem,2.2vw,2rem);opacity:.09;transform:rotate(-9deg)}
+.bg-doodles--mosaic i:nth-child(8n + 5){font-size:clamp(2.3rem,4.2vw,4.2rem);opacity:.1;transform:rotate(8deg);filter:drop-shadow(0 4px 3px rgba(79,184,245,.1))}
+.bg-doodles--mosaic i:nth-child(8n + 6){font-size:clamp(.9rem,1.6vw,1.45rem);opacity:.06;transform:rotate(-14deg)}
+.bg-doodles--mosaic i:nth-child(8n + 7){font-size:clamp(1.55rem,2.8vw,2.6rem);opacity:.08;transform:rotate(19deg)}
+.bg-doodles--mosaic i:nth-child(8n){font-size:clamp(2rem,3.8vw,3.6rem);opacity:.09;transform:rotate(-12deg)}
+@media (max-width:575.98px){
+  .bg-doodles--mosaic{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(9,1fr);padding:2.5rem 1rem}
+  .bg-doodles--mosaic i{font-size:clamp(1rem,5.7vw,1.8rem);opacity:.08}
+  .bg-doodles--mosaic i:nth-child(n){font-size:clamp(.9rem,5vw,1.65rem);opacity:.1}
+  .bg-doodles--mosaic i:nth-child(8n + 1),.bg-doodles--mosaic i:nth-child(8n + 5){font-size:clamp(1.5rem,8vw,2.2rem);opacity:.1}
+}
+a{color:inherit;text-decoration:none}
+.hidden{display:none !important}
+
+/* ---------- Navbar ---------- */
+.navbar{
+  background:rgba(255,255,255,.78) !important;
+  backdrop-filter:blur(10px);
+  border-bottom:2px solid rgba(155,109,255,.12);
+  font-family:inherit;
+}
+.navbar-brand{
+  font-weight:700; font-size:1.15rem;
+  background:linear-gradient(90deg,var(--pink-d),var(--purple-d));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.navbar-brand i{
+  background:none; -webkit-text-fill-color:var(--purple-d);
+  font-size:1.3em; vertical-align:-.1em; margin-right:4px;
+}
+.nav-link{font-weight:600; font-size:.9rem}
+.btn-support{
+  background:linear-gradient(180deg,var(--pink),var(--pink-d));
+  color:#fff !important; border:none; font-weight:700; font-size:.85rem;
+  border-radius:999px; padding:.4em 1.1em;
+  box-shadow:0 4px 12px rgba(255,111,168,.35);
+}
+.btn-support:hover{transform:translateY(-1px);color:#fff}
+
+/* ---------- Hero ---------- */
+.hero-section{
+  text-align:center;
+  padding:clamp(2rem,6vw,4.5rem) 0 clamp(1rem,3vw,2rem);
+}
+.hero-icon{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:90px; height:90px; border-radius:50%;
+  background:linear-gradient(135deg,var(--purple),var(--blue));
+  color:#fff; font-size:2.4rem;
+  box-shadow:0 8px 28px rgba(155,109,255,.3);
+  margin-bottom:1rem;
+}
+.hero-section h1{
+  font-size:clamp(1.8rem,5.5vw,3.2rem);
+  font-weight:700; line-height:1.15; margin-bottom:.3rem;
+}
+.hero-section h1 b{
+  background:linear-gradient(90deg,var(--pink-d),var(--purple-d),var(--blue-d));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.hero-sub{color:#7a6689; font-size:clamp(.9rem,2.2vw,1.2rem)}
+.hero-tag{
+  display:inline-block; margin-top:.8rem; padding:.4em 1.1em;
+  border-radius:999px; background:#fff;
+  border:2px dashed var(--purple); font-weight:600;
+  font-size:clamp(.75rem,1.7vw,.9rem);
+}
+.visit-note{
+  color:#8b7a9b; font-size:.8rem; font-weight:500;
+}
+
+/* ---------- Section titles ---------- */
+.section-title{
+  font-weight:700; color:var(--purple-d);
+  font-size:clamp(1.2rem,3vw,1.6rem);
+}
+.section-title i{margin-right:6px; font-size:.9em}
+.section-desc{color:#7a6689; font-size:clamp(.8rem,1.9vw,.95rem)}
+
+/* ---------- Subject cards ---------- */
+.subject-card{
+  position:relative; cursor:pointer; border-radius:20px;
+  text-align:center;
+  border:3px solid var(--accent, var(--purple));
+  box-shadow:0 6px 18px rgba(120,90,160,.1);
+  transition:transform .14s ease, box-shadow .14s ease;
+  background:#fff;
+}
+.subject-card:hover{
+  transform:translateY(-5px);
+  box-shadow:0 14px 30px rgba(120,90,160,.18);
+}
+.subject-card .thumb-wrap{
+  width:100%; aspect-ratio:16/9; overflow:hidden;
+  border-radius:17px 17px 0 0;
+  display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg,#fdf6ff,#f3ecff);
+}
+.subject-card .thumb-wrap img{ width:100%; height:100%; object-fit:cover; }
+.subject-card .thumb-wrap .ico-emoji{ font-size:clamp(2.6rem,7vw,3.4rem); line-height:1; }
+.subject-card .card-text{ padding:.9rem 1rem 1.3rem; }
+.subject-card h5{margin:.4rem 0 .15rem; color:var(--accent-d, var(--purple-d)); font-weight:700}
+.subject-card .count{font-size:.8rem; color:#8b7a9b}
+.focus-badge{
+  position:absolute; top:-10px; right:-8px;
+  background:linear-gradient(180deg,var(--yellow),var(--yellow-d));
+  color:#7a5a00; font-weight:700; font-size:.7rem;
+  padding:.25em .65em; border-radius:999px;
+  border:2px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.12);
+  transform:rotate(6deg);
+}
+.ready-dot{
+  display:inline-block; width:8px; height:8px;
+  border-radius:50%; background:var(--mint-d);
+  margin-right:4px; vertical-align:middle;
+}
+.subject-card.soon{opacity:.85}
+.s-en{--accent:var(--purple);--accent-d:var(--purple-d)}
+.s-th{--accent:var(--pink);--accent-d:var(--pink-d)}
+.s-math{--accent:var(--blue);--accent-d:var(--blue-d)}
+.s-sci{--accent:var(--mint);--accent-d:var(--mint-d)}
+.s-comp{--accent:var(--yellow);--accent-d:var(--yellow-d)}
+
+.more-note{color:#8b7a9b; font-size:clamp(.75rem,1.7vw,.85rem)}
+
+/* ---------- Subject detail ---------- */
+.subject-head .big-ico{
+  font-size:clamp(2.8rem,8vw,4rem); line-height:1;
+  display:inline-flex; align-items:center; justify-content:center;
+  width:min(320px,70vw); aspect-ratio:16/9; overflow:hidden; border-radius:16px;
+}
+.subject-head .big-ico img{ width:100%; height:100%; object-fit:cover; border-radius:16px; }
+.grade-tag{
+  display:inline-block; background:#fff; border:2px solid var(--purple);
+  border-radius:999px; padding:.2em .85em; font-weight:600;
+  font-size:clamp(.75rem,1.7vw,.85rem); color:var(--purple-d);
+}
+
+/* ---------- Game cards ---------- */
+.game-card{
+  border-radius:18px; overflow:hidden; border:2px solid rgba(155,109,255,.15);
+  box-shadow:0 6px 16px rgba(120,90,160,.08);
+  transition:transform .14s ease, box-shadow .14s ease;
+}
+.game-card:hover{
+  transform:translateY(-3px);
+  box-shadow:0 10px 24px rgba(120,90,160,.16);
+}
+.game-card .banner{
+  font-size:clamp(2.4rem,6vw,3.2rem); text-align:center;
+  aspect-ratio:16/9; width:100%;
+  display:flex; align-items:center; justify-content:center; overflow:hidden;
+  background:linear-gradient(180deg,#fdf6ff,#f3ecff);
+}
+.game-card .banner img{ padding:0; width:100%; height:100%; object-fit:cover; }
+.game-card .card-body{display:flex; flex-direction:column; gap:.3rem}
+.game-card h6{font-weight:700; margin:0}
+.game-card .desc{font-size:.82rem; color:#7a6689; line-height:1.5; flex:1}
+.chip-tag{
+  font-size:.68rem; font-weight:600; padding:.2em .55em;
+  border-radius:999px; display:inline-block;
+}
+.chip-tag.grade{background:#e9f8ef; color:#3aa06a}
+.chip-tag.engine{background:#fff2f7; color:var(--pink-d)}
+.chip-tag.plays{background:#eef0ff; color:#4f46e5}
+.play-btn{
+  display:block; width:100%; text-align:center;
+  font-family:inherit; font-weight:700; font-size:clamp(.85rem,2vw,1rem);
+  padding:.55em 1em; border-radius:12px; border:none; cursor:pointer;
+  background:linear-gradient(180deg,var(--mint),var(--mint-d));
+  color:#0a5a3c; transition:transform .1s ease;
+}
+.play-btn:hover{transform:translateY(-1px)}
+.soon-badge{
+  display:block; width:100%; text-align:center;
+  font-weight:700; font-size:clamp(.8rem,1.9vw,.9rem);
+  padding:.55em 1em; border-radius:12px;
+  background:#f1edf7; color:#9585ad; border:2px dashed var(--purple);
+}
+
+/* ---------- Support page ---------- */
+.qr-placeholder{
+  width:min(240px,80%); aspect-ratio:1; margin:10px auto;
+  border-radius:16px; border:3px dashed var(--purple);
+  background:#faf7ff;
+  display:flex; align-items:center; justify-content:center;
+  color:#9585ad; font-weight:600; padding:14px; font-size:.85rem;
+}
+.qr-placeholder.filled{border-style:solid; background:#fff; padding:8px}
+.qr-placeholder.filled img{width:100%; height:100%; object-fit:contain; border-radius:12px}
+.supporter-chip{
+  background:#fff; border:2px solid var(--mint-d); border-radius:999px;
+  padding:.35em .85em; font-weight:600; font-size:clamp(.8rem,1.8vw,.9rem);
+  display:inline-flex; align-items:center; gap:4px;
+}
+.support-thanks .st-emoji{font-size:clamp(2.4rem,7vw,3.6rem); line-height:1}
+.ghost-btn{
+  font-family:inherit; font-weight:700; font-size:.85rem; cursor:pointer;
+  padding:.45em 1.2em; border-radius:999px;
+  border:2px solid var(--purple); background:#fff; color:var(--purple-d);
+}
+.ghost-btn:hover{background:#f7f2ff}
+
+/* ---------- Custom form ---------- */
+.form-control:focus,.form-check-input:focus{
+  border-color:var(--purple); box-shadow:0 0 0 .2rem rgba(155,109,255,.25);
+}
+.btn-submit{
+  width:100%; font-family:inherit; font-weight:700;
+  font-size:clamp(.9rem,2.2vw,1.05rem); cursor:pointer;
+  padding:.65em 1em; border:none; border-radius:14px;
+  background:linear-gradient(180deg,var(--pink),var(--pink-d));
+  color:#fff; box-shadow:0 6px 16px rgba(255,111,168,.35);
+}
+.btn-submit:hover{transform:translateY(-1px)}
+
+/* ---------- Cards (shared) ---------- */
+.card-glass{
+  background:#fff; border-radius:18px;
+  box-shadow:0 6px 18px rgba(120,90,160,.1);
+  border:2px solid rgba(155,109,255,.12);
+}
+
+/* ---------- Footer ---------- */
+footer{
+  color:#8b7a9b; font-size:clamp(.75rem,1.6vw,.85rem); line-height:1.7;
+}
+footer .credit b{color:var(--purple-d)}
+</style>
+</head>
+<body>
+
+<!-- Decorative Bootstrap outline icons; purely visual and never receive pointer events. -->
+<div class="bg-doodles bg-doodles--mosaic" aria-hidden="true">
+  <i class="bi bi-controller"></i><i class="bi bi-book"></i><i class="bi bi-puzzle"></i><i class="bi bi-joystick"></i><i class="bi bi-calculator"></i><i class="bi bi-lightbulb"></i><i class="bi bi-stars"></i>
+  <i class="bi bi-rocket"></i><i class="bi bi-bookmark-star"></i><i class="bi bi-robot"></i><i class="bi bi-palette"></i><i class="bi bi-code-square"></i><i class="bi bi-trophy"></i><i class="bi bi-backpack"></i>
+  <i class="bi bi-emoji-smile"></i><i class="bi bi-camera"></i><i class="bi bi-globe"></i><i class="bi bi-music-note-beamed"></i><i class="bi bi-pencil-square"></i><i class="bi bi-pc-display"></i><i class="bi bi-controller"></i>
+  <i class="bi bi-puzzle"></i><i class="bi bi-rocket"></i><i class="bi bi-code-square"></i><i class="bi bi-camera"></i><i class="bi bi-calculator"></i><i class="bi bi-lightbulb"></i><i class="bi bi-robot"></i>
+  <i class="bi bi-trophy"></i><i class="bi bi-globe"></i><i class="bi bi-book"></i><i class="bi bi-palette"></i><i class="bi bi-joystick"></i><i class="bi bi-backpack"></i><i class="bi bi-stars"></i>
+  <i class="bi bi-pc-display"></i><i class="bi bi-emoji-smile"></i><i class="bi bi-bookmark-star"></i><i class="bi bi-pencil-square"></i><i class="bi bi-music-note-beamed"></i><i class="bi bi-controller"></i><i class="bi bi-puzzle"></i>
+</div>
+
+<!-- ================= Navbar ================= -->
+<nav class="navbar navbar-expand sticky-top">
+  <div class="container">
+    <a class="navbar-brand" href="#" onclick="go('home');return false">
+      <i class="bi bi-mortarboard-fill"></i> <span id="brandName"></span>
+    </a>
+    <div class="d-flex align-items-center gap-2">
+      <a class="nav-link d-none d-sm-inline" href="#" onclick="go('home');return false">
+        <i class="bi bi-house-fill"></i> หน้าแรก
+      </a>
+      <a class="nav-link d-none d-sm-inline hidden" id="feedbackNavLink" href="#" onclick="go('feedback');return false">
+        <i class="bi bi-chat-square-text-fill"></i> แจ้งความต้องการ
+      </a>
+      <button class="btn btn-support" onclick="go('support')">
+        <i class="bi bi-heart-fill"></i> ร่วมสนับสนุน
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-2">
+
+  <!-- ================= หน้าแรก ================= -->
+  <section id="view-home">
+    <div class="hero-section">
+      <img id="heroBannerImg" alt="" class="d-none" style="max-width:100%; border-radius:1rem;">
+      <div id="heroDefault">
+        <div class="hero-icon"><i class="bi bi-controller"></i></div>
+        <h1><b id="heroName"></b></h1>
+        <p class="hero-sub">เกมการเรียนรู้ผ่านกล้อง เคลื่อนไหวร่างกายเล่นได้ทั้งห้อง</p>
+        <span class="hero-tag"><i class="bi bi-bullseye"></i> เฟสแรก เน้นระดับประถม · เลือกวิชาที่อยากเล่นได้เลย</span>
+      </div>
+    </div>
+
+    <div class="text-center mb-2">
+      <h2 class="section-title"><i class="bi bi-book-fill"></i> เลือกวิชา</h2>
+      <p class="section-desc">แตะการ์ดวิชาเพื่อดูเกมข้างใน</p>
+    </div>
+    <div class="row g-3 justify-content-center mb-3" id="subjectGrid"></div>
+    <p class="more-note text-center mb-4">
+      <i class="bi bi-clock-history"></i> วิชาอื่น (สังคมศึกษา · ศิลปะ · สุขศึกษา · การงานอาชีพ) จะเพิ่มในเฟสถัดไป
+    </p>
+  </section>
+
+  <!-- ================= หน้าวิชา ================= -->
+  <section id="view-subject" class="hidden">
+    <button class="btn btn-outline-secondary rounded-pill mt-3 mb-2" onclick="go('home')">
+      <i class="bi bi-arrow-left"></i> กลับไปเลือกวิชา
+    </button>
+    <div class="subject-head text-center my-2">
+      <span class="big-ico" id="subIco"></span>
+      <h2 class="fw-bold" id="subName"></h2>
+      <span class="grade-tag" id="subGrade"></span>
+    </div>
+    <div class="row g-3 mb-5" id="gameGrid"></div>
+  </section>
+
+  <!-- ================= หน้าร่วมสนับสนุน ================= -->
+  <section id="view-support" class="hidden">
+    <button class="btn btn-outline-secondary rounded-pill mt-3 mb-2" onclick="go('home')">
+      <i class="bi bi-arrow-left"></i> กลับหน้าแรก
+    </button>
+    <div class="text-center my-3">
+      <div class="hero-icon mx-auto" style="background:linear-gradient(135deg,var(--pink),var(--pink-d))">
+        <i class="bi bi-heart-fill"></i>
+      </div>
+      <h2 class="fw-bold">ร่วมสนับสนุนผู้พัฒนา</h2>
+      <p class="section-desc">แพลตฟอร์มนี้พัฒนาเพื่อครูและนักเรียนไทย<br>การสนับสนุนของคุณช่วยให้เราเพิ่มวิชาและเกมใหม่ ๆ ได้เร็วขึ้น</p>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <!-- QR -->
+      <div class="col-lg-5">
+        <div class="card card-glass p-4 text-center h-100">
+          <h5 class="fw-bold mb-3" style="color:var(--purple-d)">
+            <i class="bi bi-qr-code-scan"></i> สแกนเพื่อโอนสนับสนุน
+          </h5>
+          <div class="qr-placeholder" id="qrVisual">วางรูป QR PromptPay<br>ของคุณตรงนี้</div>
+          <div class="fw-bold mt-2" id="qrNameLabel">พร้อมเพย์ · Zol Kritsada</div>
+          <p class="text-muted small mt-2 mb-0">
+            <i class="bi bi-shield-lock-fill"></i>
+            โอนผ่านแอปธนาคารของคุณเอง ระบบนี้ไม่ยุ่งเกี่ยวกับเงินหรือข้อมูลบัญชีของคุณ
+          </p>
+        </div>
+      </div>
+
+      <!-- Form -->
+      <div class="col-lg-7">
+        <div class="card card-glass p-4 h-100">
+          <h5 class="fw-bold mb-3" style="color:var(--purple-d)">
+            <i class="bi bi-pencil-square"></i> แจ้งการสนับสนุน
+          </h5>
+          <form id="supportForm" enctype="multipart/form-data">
+            <div class="mb-3">
+              <label class="form-label fw-bold">ชื่อ–สกุล</label>
+              <input type="text" class="form-control" name="name" placeholder="เช่น สมชาย ใจดี" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold">จำนวนเงินที่สนับสนุน (บาท)</label>
+              <input type="number" class="form-control" name="amount" min="1" placeholder="เช่น 100">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold">แนบสลิปการโอน (ถ้ามี)</label>
+              <input type="file" class="form-control" name="slip" accept="image/*,application/pdf">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold">อยากให้เราพัฒนาอะไรเพิ่ม? (ไม่บังคับ)</label>
+              <textarea class="form-control" name="message" rows="3" placeholder="เช่น อยากได้เกมคณิต ป.2, อยากได้วิชาวิทยาศาสตร์..."></textarea>
+            </div>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" name="show_name" value="yes" id="chkName">
+              <label class="form-check-label small text-muted" for="chkName">
+                ยินยอมให้แสดง <b>ชื่อ</b> ในหน้ารายชื่อผู้สนับสนุน (แสดงเฉพาะชื่อ ไม่แสดงยอดเงินและสลิป)
+              </label>
+            </div>
+            <button type="submit" class="btn btn-submit" id="supportSubmitBtn">
+              <i class="bi bi-heart-fill"></i> ส่งการสนับสนุน
+            </button>
+            <div class="alert alert-danger mt-3 hidden" id="supportError">
+              <i class="bi bi-exclamation-triangle-fill"></i>
+              ส่งไม่สำเร็จ ลองใหม่อีกครั้ง หรือตรวจสอบสัญญาณอินเทอร์เน็ต
+            </div>
+            <p class="text-muted small mt-2 mb-0">
+              <i class="bi bi-shield-lock-fill"></i>
+              สลิปและยอดเงินของคุณเก็บเป็นความลับ เห็นเฉพาะผู้พัฒนา · หน้ารายชื่อสาธารณะจะแสดงเฉพาะชื่อของผู้ที่ยินยอมเท่านั้น
+            </p>
+          </form>
+
+          <div class="support-thanks hidden text-center py-4" id="supportThanks">
+            <div class="st-emoji">🎉💜</div>
+            <h4 class="fw-bold mt-2" style="color:var(--purple-d)">ขอบคุณสำหรับการสนับสนุน!</h4>
+            <p class="text-muted">ทีมงานได้รับข้อมูลของคุณแล้ว ขอบคุณที่ช่วยให้แพลตฟอร์มนี้เติบโต</p>
+            <button class="ghost-btn" id="supportSendAnother" type="button">ส่งอีกครั้ง</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- รายชื่อผู้สนับสนุน -->
+    <div class="mb-5">
+      <div class="text-center mb-3">
+        <h2 class="section-title"><i class="bi bi-star-fill"></i> ผู้สนับสนุนใจดี</h2>
+        <p class="section-desc">ขอบคุณทุกท่านที่ช่วยให้แพลตฟอร์มนี้เติบโต</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2 justify-content-center" id="supporterList"></div>
+    </div>
+  </section>
+
+  <!-- ================= หน้าแจ้งความต้องการ (Feedback) ================= -->
+  <section id="view-feedback" class="hidden">
+    <button class="btn btn-outline-secondary rounded-pill mt-3 mb-2" onclick="go('home')">
+      <i class="bi bi-arrow-left"></i> กลับหน้าแรก
+    </button>
+    <div class="text-center my-3">
+      <div class="hero-icon mx-auto" style="background:linear-gradient(135deg,var(--blue),var(--blue-d))">
+        <i class="bi bi-chat-square-text-fill"></i>
+      </div>
+      <h2 class="fw-bold">แจ้งความต้องการ / ขอเกมใหม่</h2>
+      <p class="section-desc">อยากได้วิชาไหน ระดับชั้นไหน หรือติชมอะไร บอกเราได้เลย<br>ทีมงานจะนำไปพิจารณาวางแผนพัฒนาเกมต่อไป</p>
+    </div>
+
+    <div class="row justify-content-center mb-5">
+      <div class="col-lg-7">
+        <div class="card card-glass p-4">
+          <form id="feedbackForm">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-bold">ชื่อ–สกุล</label>
+                <input type="text" class="form-control" id="fbName" placeholder="เช่น ครูสมศรี">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">โรงเรียน</label>
+                <input type="text" class="form-control" id="fbSchool" placeholder="เช่น ร.ร. บ้านสวนสวย">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">วิชาที่เกี่ยวข้อง</label>
+                <select class="form-select" id="fbSubject">
+                  <option value="">— ไม่ระบุ —</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">ระดับชั้น</label>
+                <select class="form-select" id="fbGrade">
+                  <option value="">— ไม่ระบุ —</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-bold">อยากได้อะไร? *</label>
+                <input type="text" class="form-control" id="fbWant" required placeholder="เช่น อยากได้เกมสระอะ อิ อุ ภาษาไทย ป.1">
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-bold">รายละเอียดเพิ่มเติม</label>
+                <textarea class="form-control" id="fbDetail" rows="3" placeholder="เล่ารายละเอียดเพิ่มเติมได้ตามสบาย"></textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-bold">ช่องทางติดต่อกลับ (ถ้าอยากให้ติดต่อกลับ)</label>
+                <input type="text" class="form-control" id="fbContact" placeholder="อีเมล หรือเบอร์โทร (ไม่บังคับ)">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-submit mt-3" id="feedbackSubmitBtn">
+              <i class="bi bi-send-fill"></i> ส่งความต้องการ
+            </button>
+            <div class="alert alert-danger mt-3 hidden" id="feedbackError">ส่งไม่สำเร็จ ลองใหม่อีกครั้งนะครับ</div>
+          </form>
+
+          <div class="support-thanks hidden text-center py-4" id="feedbackThanks">
+            <div class="st-emoji">💌</div>
+            <h4 class="fw-bold mt-2" style="color:var(--purple-d)">ขอบคุณสำหรับความคิดเห็น!</h4>
+            <p class="text-muted">ทีมงานได้รับข้อมูลของคุณแล้ว จะนำไปพิจารณาพัฒนาต่อไป</p>
+            <button class="ghost-btn" id="feedbackSendAnother" type="button">ส่งอีกครั้ง</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer class="text-center py-4 mt-3">
+  <div class="mb-1">
+    <span class="visit-note d-none" id="visitCountTag"><i class="bi bi-eye-fill"></i> <span id="visitCountNum">–</span> ครั้ง</span>
+  </div>
+  <div class="credit"><b>Developed by Zol Kritsada</b></div>
+  <div id="footNote"></div>
+</footer>
+
+<script src="config.js"></script>
+<script src="supabase-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+
+const CFG = window.PLATFORM_CONFIG || {};
+const PLATFORM_NAME = CFG.platformName || 'เกมการเรียนรู้ AR';
+// ★ วิชา/เกม ดึงจาก Supabase แบบสด ๆ แล้ว (ไม่ใช้ CFG.subjects ที่เคย hardcode ใน config.js
+// อีกต่อไป) โครงสร้างข้อมูลยังคงหน้าตาเดิมทุกอย่างเพื่อไม่ต้องแก้ renderSubjects/renderSubject
+let SUBJECTS = {};
+
+// ค่าเชื่อมต่อ Supabase มาจาก supabase-config.js (ดูวิธีตั้งค่าใน supabase-config.example.js)
+if (!window.SUPABASE_CONFIG) {
+  throw new Error('ไม่พบ window.SUPABASE_CONFIG — ต้องโหลด supabase-config.js ก่อน (คัดลอกจาก supabase-config.example.js แล้วใส่ค่าโปรเจกต์ของตัวเอง)');
+}
+const sbPublic = window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey);
+
+// ทำสีให้เข้มขึ้นสำหรับ heading (--accent-d) จากสีธีมหลักที่แอดมินตั้งไว้ (--accent)
+function darkenHex(hex, amount) {
+  hex = (hex || '#6366F1').replace('#', '');
+  if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+  const num = parseInt(hex, 16) || 0;
+  const r = Math.max(0, (num >> 16) - amount);
+  const g = Math.max(0, ((num >> 8) & 0xff) - amount);
+  const b = Math.max(0, (num & 0xff) - amount);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+
+// รวมชื่อระดับชั้น (เรียงตาม sort_order มาแล้ว) ให้เป็นข้อความสั้นๆ เช่น "ป.1–3"
+// ไอคอนวิชา (s.ico) อาจเป็นอีโมจิธรรมดา หรือ URL รูปที่แอดมินอัปโหลดไว้ (จากหน้า subjects.html)
+// การจัดขนาด/อัตราส่วน 16:9 ทำผ่าน CSS ของแต่ละจุด (.thumb-wrap, .banner, .big-ico) ไม่ fix
+// เป็น px ตรงนี้ เพื่อให้รูปขยายเต็มพื้นที่การ์ดแบบ responsive ตามจริง
+function isImageUrl(v) { return typeof v === 'string' && /^https?:\/\//.test(v); }
+
+function gradeRangeLabel(gradeNames) {
+  if (!gradeNames.length) return '';
+  if (gradeNames.length === 1) return gradeNames[0];
+  const first = gradeNames[0];
+  const last = gradeNames[gradeNames.length - 1].replace(/^\D+/, '');
+  return first + '–' + last;
+}
+
+function sortedGradeNames(links) {
+  return (links || [])
+    .map(l => l.grade_levels)
+    .filter(Boolean)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map(gl => gl.name);
+}
+
+// ดึงวิชา+เกมจาก Supabase แล้วแปลงกลับให้เข้ารูปแบบเดิมที่ renderSubjects/renderSubject ใช้อยู่
+// (RLS ฝั่ง DB จะกรองให้ผู้เยี่ยมชมทั่วไปเห็นแค่เกม published/coming_soon เท่านั้นอยู่แล้ว
+// ไม่มีทาง draft หลุดมาได้ แม้โค้ดฝั่งนี้จะพลาดกรองเอง)
+async function loadPlatformData() {
+  const [{ data: subjectsData, error: subjectsErr }, { data: gamesData, error: gamesErr }, { data: playCountsData }] = await Promise.all([
+    sbPublic.from('subjects').select('id, name, slug, icon, color, sort_order').order('sort_order'),
+    sbPublic.from('games').select('id, title, description, ar_type, status, thumbnail_url, game_url, is_featured, subject_id, game_grade_levels(grade_levels(name, sort_order))').order('title'),
+    // นับจำนวนครั้งเล่นต่อเกม (public view — โชว์แค่ยอดรวม ไม่มี timestamp รายครั้งเปิดเผย)
+    // ใช้ .catch เผื่อ view นี้ยังไม่มี/โหลดพลาด จะได้ไม่ทำให้วิชา/เกมทั้งหน้าโหลดไม่ขึ้นไปด้วย
+    sbPublic.from('public_game_play_counts').select('game_id, play_count').then(r => r, () => ({ data: [] }))
+  ]);
+  if (subjectsErr || gamesErr) throw (subjectsErr || gamesErr);
+
+  const playCountByGameId = {};
+  (playCountsData || []).forEach(p => { playCountByGameId[p.game_id] = p.play_count; });
+
+  const gamesBySubject = {};
+  (gamesData || []).forEach(g => {
+    (gamesBySubject[g.subject_id] = gamesBySubject[g.subject_id] || []).push(g);
+  });
+
+  const result = {};
+  (subjectsData || []).forEach(s => {
+    const games = gamesBySubject[s.id] || [];
+    if (games.length === 0) return; // วิชาที่ยังไม่มีเกมเลย ไม่ต้องโชว์การ์ดว่างๆ บนหน้าแรก
+
+    const subjectGradeNames = [...new Map(
+      games.flatMap(g => sortedGradeNames(g.game_grade_levels).map(name => [name, name]))
+    ).values()];
+
+    result[s.slug] = {
+      ico: s.icon || '📚',
+      name: s.name,
+      accent: s.color || '#6366F1',
+      accentDark: darkenHex(s.color, 40),
+      focus: games.some(g => g.is_featured),
+      grade: gradeRangeLabel(subjectGradeNames),
+      hidden: false,
+      games: games.map(g => ({
+        id: g.id,
+        ico: s.icon || '🎮',
+        thumbnail: g.thumbnail_url || null,
+        name: g.title,
+        grade: gradeRangeLabel(sortedGradeNames(g.game_grade_levels)),
+        engine: g.ar_type || '',
+        desc: g.description || '',
+        status: g.status === 'published' ? 'ready' : (g.status === 'coming_soon' ? 'soon' : 'hidden'),
+        url: g.game_url,
+        plays: playCountByGameId[g.id] || 0
+      }))
+    };
+  });
+  return result;
+}
+
+function renderQr(){
+  const visual = document.getElementById('qrVisual');
+  const nameLabel = document.getElementById('qrNameLabel');
+  if (CFG.qrImage) {
+    visual.classList.add('filled');
+    visual.innerHTML = '<img src="' + CFG.qrImage + '" alt="QR PromptPay">';
+  }
+  nameLabel.textContent = CFG.qrName || '';
+}
+
+// บันทึกว่ามีคนกดเล่นเกมนี้ แล้วค่อยนำทางไปหน้าเกม
+// ★ เดิมใช้ <a href> ธรรมดา + onclick ยิง insert แบบไม่รอผล (fire-and-forget) แต่เจอบั๊กจริงว่า
+// นับไม่ขึ้นเลย เพราะเบราว์เซอร์เปลี่ยนหน้าทันทีที่คลิก ตัด request ที่ยังไม่เสร็จทิ้งไปก่อน
+// แก้โดยเปลี่ยนเป็นปุ่มที่กันการนำทางไว้ก่อน (preventDefault) แล้ว "แข่ง" ระหว่างการบันทึกกับ
+// เวลาคอยสูงสุด 400ms (เร็วจนผู้เล่นแทบไม่รู้สึกหน่วง) — ใครเสร็จก่อนก็ค่อยนำทางไปเกมจริง
+// ถ้าบันทึกพลาด/ช้าเกิน ก็ยังนำทางไปเล่นเกมได้ปกติ ไม่มีทางค้าง
+async function logGamePlayThenGo(gameId, url){
+  const logPromise = gameId
+    ? sbPublic.from('game_play_logs').insert({
+        game_id: gameId,
+        session_meta: { ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight }
+      }).then(({ error }) => {
+        if (error) console.warn('[Supabase] บันทึกสถิติการเล่นไม่สำเร็จ (ไม่กระทบการเล่นเกม):', error);
+      }).catch(e => console.warn('[Supabase] บันทึกสถิติการเล่นไม่สำเร็จ (ไม่กระทบการเล่นเกม):', e))
+    : Promise.resolve();
+
+  await Promise.race([logPromise, new Promise(resolve => setTimeout(resolve, 400))]);
+  location.href = url;
+}
+
+// บันทึกการเข้าชมเว็บ 1 ครั้งต่อการโหลดหน้าเว็บ (ไม่รอผลลัพธ์ เหมือน logGamePlay)
+function logSiteVisit(){
+  sbPublic.from('site_visits').insert({
+    session_meta: { ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight }
+  }).then(({ error }) => {
+    if (error) console.warn('[Supabase] บันทึกสถิติเข้าชมไม่สำเร็จ (ไม่กระทบการใช้งาน):', error);
+  });
+}
+
+// โชว์ยอดเข้าชมรวมที่หน้าแรก จาก view สาธารณะ (โชว์แค่ยอดรวม ไม่มีรายละเอียดรายครั้ง)
+async function renderVisitCount(){
+  try {
+    const { data, error } = await sbPublic.from('public_visit_count').select('total_visits').single();
+    if (error) throw error;
+    if (data && data.total_visits > 0) {
+      document.getElementById('visitCountNum').textContent = data.total_visits.toLocaleString('th-TH');
+      document.getElementById('visitCountTag').classList.remove('d-none');
+    }
+  } catch (e) {
+    console.error('[Supabase] โหลดยอดเข้าชมไม่สำเร็จ:', e);
+  }
+}
+
+function renderSubjects(){
+  const grid = document.getElementById('subjectGrid');
+  grid.innerHTML = '';
+  Object.keys(SUBJECTS).forEach(key => {
+    const s = SUBJECTS[key];
+    if (s.hidden) return;
+    const visible = s.games.filter(g => g.status !== 'hidden');
+    const ready = visible.filter(g => g.status === 'ready').length;
+    const total = visible.length;
+    const col = document.createElement('div');
+    col.className = 'col-6 col-md-4 col-lg';
+    const card = document.createElement('div');
+    card.className = 'subject-card' + (ready ? '' : ' soon');
+    card.style.setProperty('--accent', s.accent);
+    card.style.setProperty('--accent-d', s.accentDark);
+    card.onclick = () => go('subject/' + key);
+    const thumbInner = isImageUrl(s.ico) ? '<img src="' + s.ico + '" alt="" loading="lazy" decoding="async">' : '<span class="ico-emoji">' + s.ico + '</span>';
+    card.innerHTML =
+      (s.focus ? '<span class="focus-badge"><i class="bi bi-star-fill"></i> เน้นก่อน</span>' : '') +
+      '<div class="thumb-wrap">' + thumbInner + '</div>' +
+      '<div class="card-text">' +
+        '<h5>' + s.name + '</h5>' +
+        '<div class="count">' + total + ' เกม' +
+        (ready ? ' · <span class="ready-dot"></span>เล่นได้ ' + ready : ' · กำลังพัฒนา') + '</div>' +
+      '</div>';
+    col.appendChild(card);
+    grid.appendChild(col);
+  });
+}
+
+function renderSubject(key){
+  const s = SUBJECTS[key];
+  if(!s || s.hidden){ go('home'); return; }
+  document.getElementById('subIco').innerHTML = isImageUrl(s.ico) ? '<img src="' + s.ico + '" alt="">' : s.ico;
+  document.getElementById('subName').textContent = s.name;
+  document.getElementById('subGrade').innerHTML = '<i class="bi bi-mortarboard-fill"></i> ' + s.grade;
+  const grid = document.getElementById('gameGrid');
+  grid.innerHTML = '';
+  // เกมที่เล่นได้แล้ว (ready) ขึ้นก่อนเกมที่กำลังพัฒนา (soon) เสมอ — ใช้ sort แบบ stable
+  // (ลำดับภายในกลุ่มเดียวกันคงเดิมตามที่ query มา ไม่สลับกันเอง)
+  const visible = s.games
+    .filter(g => g.status !== 'hidden')
+    .sort((a, b) => (a.status === 'ready' ? 0 : 1) - (b.status === 'ready' ? 0 : 1));
+  if (visible.length === 0) {
+    grid.innerHTML = '<p class="section-desc">ยังไม่มีเกมในวิชานี้ตอนนี้ กลับมาดูใหม่เร็ว ๆ นี้</p>';
+    return;
+  }
+  visible.forEach(g => {
+    const col = document.createElement('div');
+    col.className = 'col-sm-6 col-lg-4';
+    const card = document.createElement('div');
+    card.className = 'card game-card h-100';
+    const cta = g.status === 'ready'
+      ? '<button class="play-btn" onclick="logGamePlayThenGo(\'' + g.id + '\',\'' + g.url + '\')"><i class="bi bi-play-fill"></i> เล่นเลย</button>'
+      : '<div class="soon-badge"><i class="bi bi-tools"></i> กำลังพัฒนา</div>';
+    const bannerSrc = g.thumbnail || (isImageUrl(g.ico) ? g.ico : null);
+    const bannerContent = bannerSrc ? '<img src="' + bannerSrc + '" alt="" loading="lazy" decoding="async">' : g.ico;
+    card.innerHTML =
+      '<div class="banner">' + bannerContent + '</div>' +
+      '<div class="card-body">' +
+        '<h6>' + g.name + '</h6>' +
+        '<div class="d-flex gap-1 flex-wrap mb-1">' +
+          '<span class="chip-tag grade">' + g.grade + '</span>' +
+          '<span class="chip-tag engine">' + g.engine + '</span>' +
+        '</div>' +
+        '<div class="desc">' + g.desc + '</div>' +
+        '<div class="mt-2">' + cta + '</div>' +
+        (g.plays > 0 ? '<div class="text-center mt-1"><span class="chip-tag plays"><i class="bi bi-controller"></i> เล่นแล้ว ' + g.plays + ' ครั้ง</span></div>' : '') +
+      '</div>';
+    col.appendChild(card);
+    grid.appendChild(col);
+  });
+}
+
+// ดึงจาก view "public_supporters" (โชว์แค่ชื่อของคนที่ยืนยันแล้ว+ยินยอมให้แสดงเท่านั้น
+// ไม่มีทางเห็นยอดเงิน/สลิปผ่านทางนี้เลย เพราะ view เลือกมาแค่คอลัมน์ name/created_at)
+async function renderSupporters(){
+  const box = document.getElementById('supporterList');
+  let names = [];
+  try {
+    const { data, error } = await sbPublic.from('public_supporters').select('name');
+    if (error) throw error;
+    names = (data || []).map(r => r.name);
+  } catch (e) {
+    console.error('[Supabase] โหลดรายชื่อผู้สนับสนุนไม่สำเร็จ:', e);
+  }
+
+  if (names.length === 0) {
+    box.innerHTML = '<p class="text-muted text-center w-100">ยังไม่มีรายชื่อ — เป็นคนแรกที่ร่วมสนับสนุนได้เลย!</p>';
+    return;
+  }
+  box.innerHTML = names.map(n =>
+    '<span class="supporter-chip"><i class="bi bi-star-fill" style="color:var(--yellow-d)"></i> ' + n + '</span>'
+  ).join('');
+}
+
+function show(id){
+  ['home','subject','support','feedback'].forEach(v =>
+    document.getElementById('view-' + v).classList.toggle('hidden', v !== id));
+  window.scrollTo(0, 0);
+}
+function go(route){ location.hash = '#/' + route; }
+
+// ค่าจริงโหลดมาจาก platform_settings ตอนเริ่มเว็บ — ถ้าปิดไว้ ต้องกันคนเข้าลิงก์ #/feedback
+// ตรงๆ ด้วย ไม่ใช่แค่ซ่อนปุ่มในเมนูเฉยๆ
+let FEEDBACK_ENABLED = false;
+
+function router(){
+  const h = (location.hash || '#/home').replace(/^#\//, '');
+  if(h.startsWith('subject/')){ renderSubject(h.split('/')[1]); show('subject'); }
+  else if(h === 'support' || h === 'thanks'){ show('support'); }
+  else if(h === 'feedback'){ FEEDBACK_ENABLED ? show('feedback') : show('home'); }
+  else { show('home'); }
+}
+window.addEventListener('hashchange', router);
+
+document.getElementById('brandName').textContent = PLATFORM_NAME;
+document.getElementById('heroName').textContent = PLATFORM_NAME;
+document.getElementById('footNote').textContent = PLATFORM_NAME + ' · เฟสแรก (ระดับประถม)';
+
+// ★ เดิมส่งผ่าน Netlify Forms เปลี่ยนมาส่งตรงเข้า Supabase แทน (ตาราง supporters, public
+// insert only เหมือน feedback) สลิปโอนเงินอัปโหลดขึ้น Storage bucket "support-slips" ซึ่งเป็น
+// private bucket — เก็บแค่ path ไว้ ไม่ใช่ URL สาธารณะ เพราะสลิปดูได้เฉพาะแอดมินเท่านั้น
+function initSupportForm(){
+  const form = document.getElementById('supportForm');
+  if (!form) return;
+  const btn = document.getElementById('supportSubmitBtn');
+  const errBox = document.getElementById('supportError');
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    errBox.classList.add('hidden');
+    btn.disabled = true;
+    const originalLabel = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> กำลังส่ง...';
+
+    try {
+      const fd = new FormData(form);
+      const slipFile = fd.get('slip');
+      let slipPath = null;
+
+      if (slipFile && slipFile.size > 0) {
+        const ext = (slipFile.name.split('.').pop() || 'jpg').toLowerCase();
+        slipPath = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+        const { error: uploadError } = await sbPublic.storage
+          .from('support-slips')
+          .upload(slipPath, slipFile, { contentType: slipFile.type });
+        if (uploadError) throw uploadError;
+      }
+
+      const { error } = await sbPublic.from('supporters').insert({
+        name: (fd.get('name') || '').toString().trim(),
+        amount: fd.get('amount') ? Number(fd.get('amount')) : null,
+        slip_url: slipPath,
+        suggestion: (fd.get('message') || '').toString().trim() || null,
+        allow_public_name: fd.get('show_name') === 'yes'
+      });
+      if (error) throw error;
+
+      form.classList.add('hidden');
+      document.getElementById('supportThanks').classList.remove('hidden');
+    } catch (err) {
+      console.error('[Supabase] ส่งข้อมูลสนับสนุนไม่สำเร็จ:', err);
+      errBox.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalLabel;
+    }
+  });
+
+  document.getElementById('supportSendAnother').addEventListener('click', function () {
+    form.reset();
+    document.getElementById('supportThanks').classList.add('hidden');
+    form.classList.remove('hidden');
+  });
+}
+
+// แบบฟอร์ม "แจ้งความต้องการ" — ส่งตรงเข้าตาราง feedback ใน Supabase (public insert only, RLS
+// กันไม่ให้คนทั่วไปอ่านของคนอื่นได้ อ่านได้แค่แอดมิน)
+function initFeedbackForm(){
+  const form = document.getElementById('feedbackForm');
+  if (!form) return;
+  const btn = document.getElementById('feedbackSubmitBtn');
+  const errBox = document.getElementById('feedbackError');
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    errBox.classList.add('hidden');
+    btn.disabled = true;
+    const originalLabel = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> กำลังส่ง...';
+
+    const payload = {
+      name: document.getElementById('fbName').value.trim() || null,
+      school: document.getElementById('fbSchool').value.trim() || null,
+      subject_id: document.getElementById('fbSubject').value || null,
+      grade_level_id: document.getElementById('fbGrade').value || null,
+      want: document.getElementById('fbWant').value.trim(),
+      detail: document.getElementById('fbDetail').value.trim() || null,
+      contact: document.getElementById('fbContact').value.trim() || null
+    };
+
+    const { error } = await sbPublic.from('feedback').insert(payload);
+
+    if (error) {
+      errBox.classList.remove('hidden');
+      btn.disabled = false;
+      btn.innerHTML = originalLabel;
+      return;
+    }
+
+    form.classList.add('hidden');
+    document.getElementById('feedbackThanks').classList.remove('hidden');
+    btn.disabled = false;
+    btn.innerHTML = originalLabel;
+  });
+
+  document.getElementById('feedbackSendAnother').addEventListener('click', function () {
+    form.reset();
+    document.getElementById('feedbackThanks').classList.add('hidden');
+    form.classList.remove('hidden');
+  });
+}
+
+// เติมตัวเลือกวิชา/ระดับชั้นในฟอร์ม feedback จากคลังเต็ม (ไม่ใช้ SUBJECTS ที่กรองเฉพาะวิชามีเกมแล้ว
+// เพราะฟอร์มนี้อยากให้เลือกวิชาที่ยังไม่มีเกมได้ด้วย เช่น "อยากได้เกมวิชาศิลปะ")
+async function populateFeedbackDropdowns(){
+  const [{ data: subjects }, { data: grades }] = await Promise.all([
+    sbPublic.from('subjects').select('id, name').order('sort_order'),
+    sbPublic.from('grade_levels').select('id, name').order('sort_order')
+  ]);
+  const subjectSel = document.getElementById('fbSubject');
+  const gradeSel = document.getElementById('fbGrade');
+  (subjects || []).forEach(s => {
+    subjectSel.insertAdjacentHTML('beforeend', '<option value="' + s.id + '">' + s.name + '</option>');
+  });
+  (grades || []).forEach(g => {
+    gradeSel.insertAdjacentHTML('beforeend', '<option value="' + g.id + '">' + g.name + '</option>');
+  });
+}
+
+renderQr();
+renderSupporters();
+initSupportForm();
+initFeedbackForm();
+populateFeedbackDropdowns().catch(e => console.error('[Supabase] โหลดตัวเลือกฟอร์ม feedback ไม่สำเร็จ:', e));
+
+// เช็คสวิตช์ feedback_enabled จาก platform_settings (คุมได้จากหน้า Admin → Settings)
+// ต้องโหลดค่านี้ให้เสร็จก่อน router() ครั้งแรก ไม่งั้นถ้ามีคน bookmark ลิงก์ #/feedback ไว้ตอนเปิดอยู่
+// แล้วมาปิดทีหลัง จะหลุดเข้าฟอร์มได้ทั้งที่ปิดไปแล้ว
+async function loadFeedbackToggle(){
+  try {
+    const { data } = await sbPublic.from('platform_settings').select('value').eq('key', 'feedback_enabled').maybeSingle();
+    FEEDBACK_ENABLED = !!(data && data.value === true);
+  } catch (e) {
+    console.error('[Supabase] โหลดค่าตั้ง feedback_enabled ไม่สำเร็จ:', e);
+    FEEDBACK_ENABLED = false;
+  }
+  document.getElementById('feedbackNavLink').classList.toggle('hidden', !FEEDBACK_ENABLED);
+}
+
+// ถ้าแอดมินอัปโหลดแบนเนอร์ไว้ (จากหน้า Admin → Settings) ใช้แบนเนอร์แทนไอคอน+ข้อความเดิมทั้งกรอบ
+// ถ้ายังไม่ได้ตั้งไว้ (ค่า null) ใช้แบบเดิม (ไอคอน+ชื่อ+คำอธิบาย+tag) ตามปกติ
+async function loadHeroBanner(){
+  try {
+    const { data } = await sbPublic.from('platform_settings').select('value').eq('key', 'hero_banner_url').maybeSingle();
+    const url = data && typeof data.value === 'string' ? data.value : null;
+    if (url) {
+      document.getElementById('heroBannerImg').src = url;
+      document.getElementById('heroBannerImg').classList.remove('d-none');
+      document.getElementById('heroDefault').classList.add('hidden');
+    }
+  } catch (e) {
+    console.error('[Supabase] โหลดแบนเนอร์หน้าแรกไม่สำเร็จ:', e);
+  }
+}
+
+// ★ วิชา/เกม โหลดจาก Supabase แบบ async ต้องรอให้เสร็จก่อนค่อย render+router
+// ถ้าโหลดพลาด (ออฟไลน์ ฯลฯ) ยังโชว์หน้าเว็บได้ตามปกติ แค่ไม่มีเกมให้เห็น (ไม่ค้าง)
+(async () => {
+  try {
+    SUBJECTS = await loadPlatformData();
+  } catch (e) {
+    console.error('[Supabase] โหลดข้อมูลวิชา/เกมไม่สำเร็จ:', e);
+  }
+  await loadFeedbackToggle();
+  await loadHeroBanner();
+  renderSubjects();
+  router();
+  logSiteVisit();
+  renderVisitCount();
+})();
+</script>
+</body>
+</html>
