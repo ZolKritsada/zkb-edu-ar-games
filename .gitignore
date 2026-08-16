@@ -5,6 +5,7 @@
 !/supabase/
 !/README.md
 !/LICENSE
+!/DESIGN-GUIDE.md
 !/.gitignore
 
 # ค่าเชื่อมต่อ Supabase จริง — ห้ามขึ้น GitHub (ดู site/supabase-config.example.js)
